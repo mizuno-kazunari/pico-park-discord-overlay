@@ -4,23 +4,28 @@
   "use strict";
 
   // ---- 立ち絵の一覧 ----------------------------------------------------------
-  // 立ち絵を増やすには、sprites/ に PNG を置いて、ここに1行足すだけです。
+  // 公式 PICO PARK プレス素材（picocat_<N>_idle / _jump）を sprites/ に置いています。
+  // 立ち絵を増やすには、sprites/ に <file>_idle.png と <file>_jump.png を置いて、ここに1行足すだけです。
+  // n は公式ファイル名の番号 picocat_<N>
   var SPRITES = [
-    { id: "blue",   label: "青" },
-    { id: "gray",   label: "白（グレー）" },
-    { id: "green",  label: "緑" },
-    { id: "orange", label: "オレンジ" },
-    { id: "pink",   label: "ピンク" },
-    { id: "purple", label: "紫" },
-    { id: "red",    label: "赤" },
-    { id: "yellow", label: "黄" }
+    { id: "blue",   label: "青",           n: 1 },
+    { id: "red",    label: "赤",           n: 2 },
+    { id: "yellow", label: "黄",           n: 3 },
+    { id: "green",  label: "緑",           n: 4 },
+    { id: "orange", label: "オレンジ",     n: 5 },
+    { id: "pink",   label: "ピンク",       n: 6 },
+    { id: "purple", label: "紫",           n: 7 },
+    { id: "gray",   label: "白（グレー）", n: 8 },
+    { id: "beige",  label: "ベージュ",     n: 9 }
   ];
   // 旧ファイル名（member1〜4）を保存していた人のための読み替え
   var SPRITE_ALIAS = { member1: "pink", member2: "red", member3: "orange", member4: "blue" };
+  // 素材の実寸（透明な余白を切り落とした後）
+  var SRC_W = 340, SRC_H = 394;
   var MAX_MEMBERS = 10;
-  var STORAGE_KEY = "pico-overlay-config-v2";
-  var OLD_STORAGE_KEY = "pico-overlay-config-v1";
-  var DEFAULT_SINK = 0.35;   // 象の立ち絵：上から約67%が頭（目を含む）、それより下は細い胴体・脚
+  var STORAGE_KEY = "pico-overlay-config-v3";
+  var OLD_STORAGE_KEYS = ["pico-overlay-config-v2", "pico-overlay-config-v1"];
+  var DEFAULT_SINK = 0.32;   // 公式立ち絵：頭の下端は画像の上から約67.5%。32%沈めると頭だけ（目を含む）が出る
   var FALLBACK_BASE = "https://mizuno-kazunari.github.io/pico-park-discord-overlay/";
 
   // 生成CSSが参照する立ち絵のURL（絶対URL）。github.io 上で開いていればそのURL、フォークや手元ではフォールバック。
@@ -31,13 +36,13 @@
     }
     return FALLBACK_BASE;
   }
-  function spriteUrl(id) { return baseUrl() + "sprites/" + id + ".png"; }
+  function spriteUrl(id, pose) { return baseUrl() + "sprites/picocat_" + id + "_" + (pose || "idle") + ".png"; }
 
   function defaultConfig() {
     return {
       members: [
-        { name: "", id: "", sprite: "blue", customUrl: "" },
-        { name: "", id: "", sprite: "gray", customUrl: "" }
+        { name: "", id: "", sprite: "blue", customUrl: "", customJumpUrl: "" },
+        { name: "", id: "", sprite: "gray", customUrl: "", customJumpUrl: "" }
       ],
       sinkRatio: DEFAULT_SINK,   // 黙っているとき沈む量（立ち絵の高さに対する割合）
       dark: 0.5,        // 黙っているときの明るさ
@@ -54,17 +59,20 @@
     try {
       var raw = global.localStorage.getItem(STORAGE_KEY);
       var fromOld = false;
-      if (!raw) { raw = global.localStorage.getItem(OLD_STORAGE_KEY); fromOld = !!raw; }
+      for (var i = 0; !raw && i < OLD_STORAGE_KEYS.length; i++) {
+        raw = global.localStorage.getItem(OLD_STORAGE_KEYS[i]); fromOld = !!raw;
+      }
       if (!raw) return d;
       var c = JSON.parse(raw);
       var out = Object.assign({}, d, c);
-      if (fromOld) { out.sinkRatio = d.sinkRatio; }   // 旧バージョンの沈む量は新しい立ち絵に合わないので初期値に戻す
+      if (fromOld) { out.sinkRatio = d.sinkRatio; }   // 旧バージョン（象の立ち絵）の沈む量は新しい立ち絵に合わないので初期値に戻す
       delete out.showIcon; delete out.showSquares;
       if (!Array.isArray(out.members) || !out.members.length) out.members = d.members;
       out.members = out.members.slice(0, MAX_MEMBERS).map(function (m) {
         var sp = String(m.sprite || "none");
         if (SPRITE_ALIAS[sp]) sp = SPRITE_ALIAS[sp];
-        return { name: String(m.name || ""), id: String(m.id || ""), sprite: sp, customUrl: String(m.customUrl || "") };
+        return { name: String(m.name || ""), id: String(m.id || ""), sprite: sp,
+                 customUrl: String(m.customUrl || ""), customJumpUrl: String(m.customJumpUrl || "") };
       });
       return out;
     } catch (e) { return d; }
@@ -87,8 +95,8 @@
   function metrics(cfg) {
     var s = num(cfg.scale, 0.3, 2, 1);
     var r = function (v) { return Math.max(1, Math.round(v * s)); };
-    var spriteH = r(308);                 // 立ち絵の表示高さ（素材 267x308）
-    var spriteW = Math.round(spriteH * 267 / 308);
+    var spriteH = r(308);                 // 立ち絵の表示高さ（素材 340x394 を縮小表示）
+    var spriteW = Math.round(spriteH * SRC_W / SRC_H);
     return {
       s: s, spriteH: spriteH, spriteW: spriteW,
       pitch: spriteW + r(40),             // 1人ぶんの横幅（立ち絵＋すき間）
@@ -100,7 +108,8 @@
   // 登録できる（IDが正しい）メンバーだけを返す
   function activeMembers(cfg) {
     return cfg.members.map(function (m) {
-      return { name: String(m.name || "").trim(), id: cleanId(m.id), sprite: m.sprite, customUrl: m.customUrl };
+      return { name: String(m.name || "").trim(), id: cleanId(m.id), sprite: m.sprite,
+               customUrl: m.customUrl, customJumpUrl: m.customJumpUrl };
     }).filter(function (m) { return validId(m.id); });
   }
 
@@ -119,7 +128,8 @@
     L.push("}");
     L.push("/* 1人ぶんの枠。下（ブラウザソースの下端）より下にはみ出した立ち絵を隠す。上・左右は開放 */");
     L.push('[class*="Voice_voiceState__"] {');
-    L.push("  --sprite: none;");
+    L.push("  --sprite: none;       /* 黙っているとき（idle） */");
+    L.push("  --sprite-jump: none;  /* 喋っているとき（jump） */");
     L.push("  position: relative !important; flex: 0 0 " + m.pitch + "px; width: " + m.pitch + "px !important; height: 100% !important;");
     L.push("  margin: 0 !important; padding: 0 !important; display: block !important;");
     L.push("  clip-path: inset(-2000px -2000px 0 -2000px);");
@@ -135,7 +145,10 @@
     L.push("/* 立ち絵。足元＝ブラウザソースの下端。黙っている間は暗く沈んで、下端から頭だけ出る */");
     L.push('[class*="Voice_voiceState__"]::before {');
     L.push('  content: ""; position: absolute; z-index: 1; left: 0; width: 100%; height: ' + m.spriteH + "px; bottom: 0;");
-    L.push("  background: var(--sprite) center bottom / contain no-repeat; image-rendering: pixelated;");
+    L.push("  background: center bottom / contain no-repeat; image-rendering: pixelated;");
+    L.push("  /* 喋っているときの画像（--sprite-jump）も重ねて指定し、先に読み込んでおく（切り替わりのちらつき防止）。");
+    L.push("     上のレイヤー＝--sprite なので、黙っているときは idle が見える */");
+    L.push("  background-image: var(--sprite), var(--sprite-jump);");
     L.push("  filter: brightness(" + dark + "); transform: translateY(" + m.sink + "px);");
     L.push("  transition: transform .18s cubic-bezier(.3,1.6,.5,1), filter .12s;");
     L.push("}");
@@ -143,6 +156,7 @@
     L.push('[class*="Voice_voiceState__"]:has(img[class*="Voice_avatarSpeaking__"])::before {');
     L.push("  filter: brightness(1); transform: translateY(0);");
     L.push("  transition: filter .12s;");   // 反転が滑らかに潰れないよう transform の transition は外す
+    L.push("  background-image: var(--sprite-jump);");   // 喋っているときは jump の画像に差し替え
     L.push("  animation: pico-hop .8s ease-in-out .18s infinite" + (turn ? ", pico-turn .8s .18s infinite" : "") + ";");
     L.push("}");
     L.push("@keyframes pico-hop { 0%,50%,100% { margin-bottom: 0; } 25%,75% { margin-bottom: " + m.hop + "px; } }");
@@ -175,11 +189,16 @@
       var sel = '[class*="Voice_voiceState__"]:has(img[src*="/avatars/' + mm.id + '/"])';
       L.push("");
       L.push("/* member: " + commentStr(mm.name) + " | " + mm.id + " */");
-      var url = "";
+      var idle = "", jump = "";
       var sp = SPRITE_ALIAS[mm.sprite] || mm.sprite;
-      if (mm.sprite === "custom") url = cleanUrl(mm.customUrl);
-      else if (SPRITES.some(function (s) { return s.id === sp; })) url = spriteUrl(sp);
-      if (url) L.push(sel + ' { --sprite: url("' + url + '"); }');
+      if (mm.sprite === "custom") {
+        idle = cleanUrl(mm.customUrl); jump = cleanUrl(mm.customJumpUrl);
+        if (!idle) idle = jump;      // 片方だけの指定なら、その画像を両方に使う
+        if (!jump) jump = idle;
+      } else if (SPRITES.some(function (s) { return s.id === sp; })) {
+        idle = spriteUrl(sp, "idle"); jump = spriteUrl(sp, "jump");
+      }
+      if (idle) L.push(sel + ' { --sprite: url("' + idle + '"); --sprite-jump: url("' + jump + '"); }');
       if (cfg.showName !== false && cfg.replaceName !== false && mm.name) {
         L.push(sel + ' [class*="Voice_name__"] { font-size: 0 !important; }');
         L.push(sel + ' [class*="Voice_name__"]::after { content: "' + cssStr(mm.name) + '"; font-size: ' + m.nameFont + "px; }");

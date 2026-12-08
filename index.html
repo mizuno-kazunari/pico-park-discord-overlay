@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PICO PARK風 Discord話者オーバーレイ CSSジェネレーター</title>
-<link rel="icon" href="sprites/blue.png">
+<link rel="icon" href="sprites/picocat_blue_idle.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -73,7 +73,7 @@
     </div>
     <div>
       <label>沈む量：<span id="sinkVal"></span>
-        <input type="range" id="sinkRatio" min="0" max="1" step="0.05"></label>
+        <input type="range" id="sinkRatio" min="0" max="1" step="0.01"></label>
       <div class="sub">黙っているとき、立ち絵をどれだけ沈めるか（高さに対する割合）。自分の画像で頭だけ出すには調整してください。</div>
     </div>
     <div>
@@ -107,8 +107,10 @@
 <section>
   <h2>立ち絵について</h2>
   <ul class="notes">
-    <li>選べるキャラは8色（青・白・緑・オレンジ・ピンク・紫・赤・黄）のドット絵です。</li>
-    <li>「カスタムURL」を選ぶと、自分で用意した画像のURL（<code>https://</code> で始まる透過PNG）を直接指定できます。</li>
+    <li>選べるキャラは、公式の PICO PARK プレス素材の9色（青・赤・黄・緑・オレンジ・ピンク・紫・白（グレー）・ベージュ）です。</li>
+    <li><b>黙っているとき</b>は立ち下がり（idle）の絵、<b>喋っているとき</b>はジャンプ（jump）の絵に切り替わります。</li>
+    <li>「カスタムURL」を選ぶと、自分で用意した画像のURL（<code>https://</code> で始まる透過PNG）を直接指定できます。「黙っているとき」「喋っているとき」を別々に指定でき、片方だけなら両方にその画像が使われます。</li>
+    <li>立ち絵の画像は、PICO PARK の公式プレス素材です（© TECOPARK）。このツール自体はファンメイドの非公式ツールで、PICO PARK・Discord の公式とは関係ありません。</li>
   </ul>
 </section>
 </main>

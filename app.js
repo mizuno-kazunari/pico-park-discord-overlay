@@ -47,22 +47,32 @@
       [["none", "立ち絵なし"], ["custom", "カスタムURL…"]].forEach(function (p) { var o = document.createElement("option"); o.value = p[0]; o.textContent = p[1]; sel.appendChild(o); });
       sel.value = m.sprite;
       if (sel.value !== m.sprite) { sel.value = "none"; m.sprite = "none"; }
-      var url = document.createElement("input"); url.type = "text"; url.className = "custom-url"; url.placeholder = "https://…/xxx.png（透過PNG）"; url.value = m.customUrl;
+      var url = document.createElement("input"); url.type = "text"; url.className = "custom-url"; url.placeholder = "黙っているとき：https://…/idle.png（透過PNG）"; url.value = m.customUrl;
+      var urlJ = document.createElement("input"); urlJ.type = "text"; urlJ.className = "custom-url"; urlJ.placeholder = "喋っているとき：https://…/jump.png（空なら上と同じ）"; urlJ.value = m.customJumpUrl || "";
+      var hint = document.createElement("div"); hint.className = "custom-hint";
+      hint.textContent = "片方だけ入れた場合は、その画像が両方に使われます。";
       function sync() {
-        url.style.display = m.sprite === "custom" ? "" : "none";
-        if (m.sprite === "custom") { thumb.src = P.cleanUrl(m.customUrl) || ""; url.classList.toggle("bad", !!m.customUrl && !P.cleanUrl(m.customUrl)); }
+        var isC = m.sprite === "custom";
+        url.style.display = urlJ.style.display = isC ? "" : "none";
+        hint.style.display = isC && (!m.customUrl !== !m.customJumpUrl) ? "" : "none";
+        if (isC) {
+          thumb.src = P.cleanUrl(m.customUrl) || P.cleanUrl(m.customJumpUrl) || "";
+          url.classList.toggle("bad", !!m.customUrl && !P.cleanUrl(m.customUrl));
+          urlJ.classList.toggle("bad", !!m.customJumpUrl && !P.cleanUrl(m.customJumpUrl));
+        }
         else if (m.sprite === "none") thumb.removeAttribute("src");
-        else thumb.src = P.spriteUrl(m.sprite);
+        else thumb.src = P.spriteUrl(m.sprite, "idle");
         thumb.style.visibility = thumb.getAttribute("src") ? "visible" : "hidden";
       }
       sel.onchange = function () { m.sprite = sel.value; sync(); persist(); };
       url.oninput = function () { m.customUrl = url.value; sync(); persist(); };
+      urlJ.oninput = function () { m.customJumpUrl = urlJ.value; sync(); persist(); };
       spr.appendChild(thumb); spr.appendChild(sel);
-      var wrap = document.createElement("div"); wrap.appendChild(spr); wrap.appendChild(url);
+      var wrap = document.createElement("div"); wrap.appendChild(spr); wrap.appendChild(url); wrap.appendChild(urlJ); wrap.appendChild(hint);
       sync();
 
       var del = document.createElement("button"); del.type = "button"; del.className = "danger"; del.textContent = "✕"; del.title = "この行を削除";
-      del.onclick = function () { cfg.members.splice(i, 1); if (!cfg.members.length) cfg.members.push({ name: "", id: "", sprite: "blue", customUrl: "" }); buildRows(); persist(); updateMsg(); };
+      del.onclick = function () { cfg.members.splice(i, 1); if (!cfg.members.length) cfg.members.push({ name: "", id: "", sprite: "blue", customUrl: "", customJumpUrl: "" }); buildRows(); persist(); updateMsg(); };
 
       [num, name, id, wrap, del].forEach(function (e) { r.appendChild(e); });
       rowsEl.appendChild(r);
@@ -79,7 +89,7 @@
   $("add").onclick = function () {
     if (cfg.members.length >= P.MAX_MEMBERS) return;
     var next = P.SPRITES[cfg.members.length % P.SPRITES.length].id;
-    cfg.members.push({ name: "", id: "", sprite: next, customUrl: "" });
+    cfg.members.push({ name: "", id: "", sprite: next, customUrl: "", customJumpUrl: "" });
     buildRows(); persist();
   };
   $("clear").onclick = function () {
