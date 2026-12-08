@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>テスト画面 | PICO PARK風 Discord話者オーバーレイ</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: #fff; font-family: "Noto Sans CJK JP","Yu Gothic","Meiryo",sans-serif; }
+  body.green { background: #4a9a6a; }
+  body.checker { background: #ccc conic-gradient(#eee 25%, #bbb 0 50%, #eee 0 75%, #bbb 0) 0 0 / 24px 24px; }
+  #stage { position: fixed; inset: 0; }
+  #panel { position: fixed; top: 8px; right: 8px; z-index: 1000; font-size: 13px; color: #222; }
+  #panel > button { padding: 6px 10px; border: 2px solid #222; background: #fff; border-radius: 6px; cursor: pointer; font-weight: 700; }
+  #panelBody { display: none; width: min(560px, 90vw); margin-top: 6px; padding: 10px; background: #fff; border: 2px solid #222; border-radius: 8px; box-shadow: 0 4px 16px #0004; }
+  #panel.open #panelBody { display: block; }
+  #panelBody textarea { width: 100%; height: 160px; box-sizing: border-box; font: 11px/1.4 monospace; }
+  #panelBody .row { margin: 6px 0; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #panelBody button { padding: 4px 8px; cursor: pointer; }
+  #hint { position: fixed; left: 8px; top: 8px; z-index: 1000; font-size: 12px; background: #fffc; padding: 2px 8px; border-radius: 4px; color: #333; }
+  body.embed #panel, body.embed #hint { display: none; }
+</style>
+</head>
+<body>
+<div id="hint">キャラをクリックで「話している／黙っている」を切り替え</div>
+<div id="stage"><ul class="Voice_voiceStates__x" id="list"></ul></div>
+
+<div id="panel">
+  <button type="button" id="toggle">⚙ 設定・CSSを貼って試す</button>
+  <div id="panelBody">
+    <div class="row">背景：
+      <button type="button" data-bg="">白</button>
+      <button type="button" data-bg="green">緑</button>
+      <button type="button" data-bg="checker">市松</button>
+    </div>
+    <div>ジェネレーターの設定（このブラウザに保存した内容）から作ったCSSを表示中です。別のCSSを試すときは、貼り付けて「適用」を押してください（CSS内の ID・名前を読み取ってテスト用の参加者を作ります）。</div>
+    <textarea id="cssBox" spellcheck="false"></textarea>
+    <div class="row">
+      <button type="button" id="apply">このCSSを適用</button>
+      <button type="button" id="reset">ジェネレーターの設定に戻す</button>
+      <a href="./">← ジェネレーターへ</a>
+    </div>
+  </div>
+</div>
+
+<style id="gen-css"></style>
+<script src="overlay.js"></script>
+<script>
+(function () {
+  var P = window.PicoOverlay;
+  var params = new URLSearchParams(location.search);
+  if (params.has("embed")) document.body.classList.add("embed");
+  function setBg(b) { document.body.classList.remove("green", "checker"); if (b) document.body.classList.add(b); }
+  setBg(params.get("bg") || "");
+
+  var list = document.getElementById("list");
+  var style = document.getElementById("gen-css");
+  var box = document.getElementById("cssBox");
+  var speakSet = (params.get("speak") || "").split(",").filter(Boolean).map(Number);
+  var customCss = params.get("css") || ""; // ?css=<URLエンコードしたCSS> でも適用できる
+  var firstRender = true;
+
+  var COLORS = ["#ffc878", "#78c8ff", "#a0e68c", "#f096c8", "#d0b0ff", "#c8c8c8"];
+  function avatar(id, i) {
+    // StreamKitのアイコンURLと同じく src に /avatars/<ID>/ を含める（# 以降はブラウザが無視する）
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="' + COLORS[i % COLORS.length] + '"/>' +
+      '<circle cx="64" cy="48" r="26" fill="#fff"/><ellipse cx="64" cy="124" rx="48" ry="34" fill="#fff"/></svg>';
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg) + "#/avatars/" + id + "/dummy.png";
+  }
+
+  function build(members) {
+    var prevSpeaking = {};
+    list.querySelectorAll("img").forEach(function (im) { if (im.classList.contains("Voice_avatarSpeaking__x")) prevSpeaking[im.dataset.id] = 1; });
+    list.innerHTML = "";
+    var rows = members.map(function (m) { return { name: m.name, id: m.id, label: "" }; });
+    rows.push({ name: "", id: "999999999999999999", label: "未登録さん" }); // 未登録ユーザーの見え方確認用
+    rows.forEach(function (m, i) {
+      var li = document.createElement("li"); li.className = "Voice_voiceState__x";
+      var img = document.createElement("img"); img.className = "Voice_avatar__x"; img.src = avatar(m.id, i); img.dataset.id = m.id;
+      var u = document.createElement("div"); u.className = "Voice_user__x";
+      var n = document.createElement("span"); n.className = "Voice_name__x";
+      n.textContent = m.label || ("元の表示名" + (i + 1));  // StreamKitが出すDiscord上の名前のつもり
+      u.appendChild(n); li.appendChild(img); li.appendChild(u); list.appendChild(li);
+      li.addEventListener("click", function () { img.classList.toggle("Voice_avatarSpeaking__x"); });
+      var on = prevSpeaking[m.id] || (firstRender && speakSet.indexOf(i + 1) >= 0);
+      if (on) img.classList.add("Voice_avatarSpeaking__x");
+    });
+    firstRender = false;
+  }
+
+  function renderFromConfig() {
+    var cfg = P.loadConfig();
+    var css = P.generateCss(cfg);
+    style.textContent = css; box.value = css;
+    var act = P.activeMembers(cfg);
+    if (!act.length) { // まだ何も登録していないとき：見本を出す
+      act = [{ name: "見本1", id: "111111111111111111" }, { name: "見本2", id: "222222222222222222" }];
+      var demo = P.defaultConfig(); demo.members = [
+        { name: "見本1", id: "111111111111111111", sprite: "member1", customUrl: "" },
+        { name: "見本2", id: "222222222222222222", sprite: "member2", customUrl: "" }];
+      css = P.generateCss(demo); style.textContent = css; box.value = css;
+    }
+    build(act);
+  }
+  function renderFromCss(css) {
+    style.textContent = css; box.value = css;
+    build(P.parseMembersFromCss(css));
+  }
+  function render() { customCss ? renderFromCss(customCss) : renderFromConfig(); }
+
+  document.getElementById("toggle").onclick = function () { document.getElementById("panel").classList.toggle("open"); };
+  document.getElementById("apply").onclick = function () { customCss = box.value; renderFromCss(customCss); };
+  document.getElementById("reset").onclick = function () { customCss = ""; renderFromConfig(); };
+  document.querySelectorAll("[data-bg]").forEach(function (b) { b.onclick = function () { setBg(b.dataset.bg); }; });
+
+  // ジェネレーターで設定を変えたら自動で反映（別タブ・埋め込みプレビュー）
+  window.addEventListener("storage", function (e) { if (e.key === P.STORAGE_KEY && !customCss) renderFromConfig(); });
+  window.addEventListener("message", function (e) { if (e.origin === location.origin && e.data === "pico-refresh" && !customCss) renderFromConfig(); });
+  render();
+})();
+</script>
+</body>
+</html>
