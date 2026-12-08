@@ -170,6 +170,11 @@
     L.push("  background: transparent !important; box-shadow: none !important; filter: none !important;");
     L.push("  object-fit: none !important; object-position: -9999px -9999px !important;");
     L.push("}");
+    // 動きのタイミング
+    var RISE = ".26s", RISE_EASE = "cubic-bezier(.3,1.7,.55,1)";   // 話し始め：下からぴょこっ（少し行き過ぎて戻る）
+    var FALL = ".18s", FALL_EASE = "ease-in", FALL_DELAY = ".12s"; // 話し終わり：少し待ってから しゅっ と下がる
+    var HOP_DELAY = ".28s";                                        // ぴょこっの後に跳ね・左右反転を始める
+
     L.push("/* 立ち絵。足元＝ブラウザソースの下端。黙っている間は暗く沈んで、下端から頭だけ出る */");
     L.push('[class*="Voice_voiceState__"]::before {');
     L.push('  content: ""; position: absolute; z-index: 1; left: 0; width: 100%; height: ' + m.spriteH + "px; bottom: 0;");
@@ -177,23 +182,28 @@
     L.push("  /* 喋っているときの画像（--sprite-jump）も重ねて指定し、先に読み込んでおく（切り替わりのちらつき防止）。");
     L.push("     上のレイヤー＝--sprite なので、黙っているときは idle が見える */");
     L.push("  background-image: var(--sprite), var(--sprite-jump);");
-    L.push("  filter: brightness(" + dark + "); transform: translateY(" + m.sink + "px);");
-    L.push("  transition: transform .18s cubic-bezier(.3,1.6,.5,1), filter .12s;");
+    L.push("  filter: brightness(" + dark + ");");
+    L.push("  translate: 0 " + m.sink + "px;   /* 上下の出入り（translate プロパティ。scale と分けて指定） */");
+    L.push("  scale: 1 1;                  /* 左右反転 */");
+    L.push("  /* 話し終わりに戻るとき：少し待って（短い途切れでちらつかないように）しゅっ と下がる */");
+    L.push("  transition: translate " + FALL + " " + FALL_EASE + " " + FALL_DELAY + ", filter .15s " + FALL_DELAY + ";");
     L.push("}");
-    L.push("/* 話している間：明るく、ぴょこっと全身が飛び出し、小さく跳ね続ける" + (turn ? "。0.8秒で左右を交互に向く" : "") + " */");
+    L.push("/* 話している間：ジャンプの絵になり、明るく、下からぴょこっと全身が飛び出して、小さく跳ね続ける" + (turn ? "。0.8秒で左右を交互に向く" : "") + " */");
     L.push('[class*="Voice_voiceState__"]:has(img[class*="Voice_avatarSpeaking__"])::before {');
-    L.push("  filter: brightness(1); transform: translateY(0);");
-    L.push("  transition: filter .12s;");   // 反転が滑らかに潰れないよう transform の transition は外す
-    L.push("  background-image: var(--sprite-jump);");   // 喋っているときは jump の画像に差し替え
-    L.push("  animation: pico-hop .8s ease-in-out .18s infinite" + (turn ? ", pico-turn .8s .18s infinite" : "") + ";");
+    L.push("  filter: brightness(1); translate: 0 0;");
+    L.push("  transition: translate " + RISE + " " + RISE_EASE + " 0s, filter .1s 0s;");
+    L.push("  background-image: var(--sprite-jump);");   // 喋っているときは jump の画像に差し替え（上がり始めと同時）
+    L.push("  animation: pico-hop .8s ease-in-out " + HOP_DELAY + " infinite" + (turn ? ", pico-turn .8s " + HOP_DELAY + " infinite" : "") + ";");
     L.push("}");
+    L.push("/* 跳ね：margin-bottom で上下させるので、出入り（translate）や反転（scale）とは干渉しない */");
     L.push("@keyframes pico-hop { 0%,50%,100% { margin-bottom: 0; } 25%,75% { margin-bottom: " + m.hop + "px; } }");
     if (turn) {
-      L.push("/* 左右反転（段階的。なめらかに潰れない）。反転するのは立ち絵だけで、名前は反転しない */");
+      L.push("/* 左右反転（段階的。なめらかに潰れない）。scale プロパティだけを変えるので、上下の出入り（translate）は消えない。");
+      L.push("   反転するのは立ち絵だけで、名前は反転しない */");
       L.push("@keyframes pico-turn {");
-      L.push("  0%   { transform: translateY(0) scaleX(1);  animation-timing-function: steps(1, end); }");
-      L.push("  50%  { transform: translateY(0) scaleX(-1); animation-timing-function: steps(1, end); }");
-      L.push("  100% { transform: translateY(0) scaleX(1); }");
+      L.push("  0%   { scale: 1 1;  animation-timing-function: steps(1, end); }");
+      L.push("  50%  { scale: -1 1; animation-timing-function: steps(1, end); }");
+      L.push("  100% { scale: 1 1; }");
       L.push("}");
     }
 
