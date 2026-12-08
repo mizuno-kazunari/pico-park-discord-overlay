@@ -13,16 +13,24 @@
     var embedded = (css.match(/data:image\//g) || []).length;
     $("cssInfo").textContent = "CSSのサイズ：約 " + (kb >= 100 ? Math.round(kb) : kb.toFixed(1)) + " KB（埋め込まれた画像 " + embedded + " 個）。立ち絵はCSSの中に画像データとして入っているので、OBSではこのCSSを貼るだけで表示されます。";
     renderSize();
+    fitPreview();
     try { preview.contentWindow.postMessage("pico-refresh", location.origin); } catch (e) {}
+  }
+
+  function recommendedHeight(m) {
+    var h = m.spriteH + m.hop + 20;
+    // アイコンあり：下にアイコンのカード（スロット幅いっぱいの正方形）があり、立ち絵はその上に出る
+    if (cfg.showIcon === true) h += m.card;
+    return h;
   }
 
   function renderSize() {
     var m = P.metrics(cfg);
     var n = Math.max(2, cfg.members.length);
-    var need = m.pitch * n, h = m.spriteH + m.hop + 20;
+    var need = m.pitch * n, h = recommendedHeight(m);
     var maxN = Math.floor(P.DESIGN_W / m.pitch);
     $("size").innerHTML = "OBSのブラウザソースの<b>推奨サイズ</b>：幅 <b>" + P.DESIGN_W + "</b> px／高さ <b>" + h +
-      "</b> px　（1人分の幅 " + m.pitch + "px × 登録 " + n + "人 ＝ 横に必要な幅 " + need + "px。幅 " + P.DESIGN_W + "px なら最大 " + maxN +
+      "</b> px" + (cfg.showIcon === true ? "（アイコンあり：アイコンのカード " + m.card + "px ＋ 立ち絵 " + m.spriteH + "px ＋ 跳ね・ぴょこっの余裕）" : "") + "　（1人分の幅 " + m.pitch + "px × 登録 " + n + "人 ＝ 横に必要な幅 " + need + "px。幅 " + P.DESIGN_W + "px なら最大 " + maxN +
       "人まで並びます）<br>※配置（左詰め・右詰め・中央から等間隔・横幅いっぱいに等間隔）は、このブラウザソースの幅全体を基準に決まります。";
   }
 
@@ -175,7 +183,7 @@
 
   // プレビュー：iframeを横幅に合わせて縮小表示
   function fitPreview() {
-    var wrap = $("previewWrap"), W = P.DESIGN_W, H = 260, k = Math.min(1, wrap.clientWidth / W);
+    var wrap = $("previewWrap"), W = P.DESIGN_W, H = Math.max(260, recommendedHeight(P.metrics(cfg)) + 10), k = Math.min(1, wrap.clientWidth / W);
     preview.style.width = W + "px"; preview.style.height = H + "px";
     preview.style.transform = "scale(" + k + ")"; wrap.style.height = Math.round(H * k) + "px";
   }

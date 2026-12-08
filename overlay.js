@@ -66,6 +66,7 @@
   var BASE_SPRITE_W = 156;   // スロット 180px のときの立ち絵の幅（残りはすき間）
   var DESIGN_W = 1920;       // OBS ブラウザソースの基準の幅
 
+  var CARD_MAX_SINK = 0.32;  // アイコンあり：黙っているときの沈む量の上限（頭＝立ち絵の上から約67%が、カードの上に必ず出るように）
   var DEFAULT_SINK = 0.32;   // 公式立ち絵：頭の下端は画像の上から約67.5%。32%沈めると頭だけ（目を含む）が出る
   var FALLBACK_BASE = "https://mizuno-kazunari.github.io/pico-park-discord-overlay/";
 
@@ -182,9 +183,12 @@
       s: s, spriteH: spriteH, spriteW: spriteW, pitch: pitch,
       sink: Math.round(spriteH * num(cfg.sinkRatio, 0, 1, DEFAULT_SINK)),
       nameFont: r(26), nameStroke: r(5), nameGap: r(6), hop: r(8),
-      icon: r(48), iconStroke: r(3),
-      iconLift: r(18),   // 名前を表示するとき、アイコンを下端から持ち上げる量（名前がアイコンの下のほうに重なる）
-      nameBottomIcon: r(2)  // アイコン＋名前のときの名前の下端からの距離
+      // アイコンあり：Discordアイコンを「カード」（スロット幅いっぱいの正方形、上の角だけ丸い）にして下端に置き、立ち絵はその後ろ
+      card: pitch,                 // カードの一辺＝スロット幅
+      cardStroke: r(4),            // カードの黒フチ
+      cardRadius: r(22),           // カードの上の角の丸み
+      cardNameFont: r(32), cardNameStroke: r(6),   // カードのすぐ上（頭のあたり）に出す名前
+      cardNameGap: r(10)           // カードの上端と名前の下端のすき間
     };
   }
 
@@ -231,9 +235,8 @@
     var FALL = ".18s", FALL_EASE = "ease-in", FALL_DELAY = ".12s"; // 話し終わり：少し待ってから しゅっ と下がる
     var HOP_DELAY = ".28s";                                        // ぴょこっの後に跳ね・左右反転を始める
 
-    // アイコン：四角。スロットの中央、立ち絵の下のほうの手前（立ち絵より上のレイヤー）に置く。
-    // 下端に固定し、立ち絵の上下の動き（ぴょこっ／しゅっ）には付いていかない。明るさだけ立ち絵と同じタイミングで変わる。
-    // 名前を表示するときは、名前がアイコンの下のほうに重なるように、アイコンを少し持ち上げる。
+    // アイコンあり：Discordアイコンを大きな四角いカードにして下端に置き、立ち絵はその後ろに立たせる（頭はカードの上に出る）。
+    // カードは固定で、立ち絵の上下の動き（ぴょこっ／しゅっ）には付いていかない。明るさだけ立ち絵と同じタイミングで変わる。
     var showName = cfg.showName !== false;
     if (!showIcon) {
       L.push("/* Discordアイコンは非表示（IDの判定と発話の検出のため、画像要素そのものは残して中身だけ枠の外に追い出す） */");
@@ -245,29 +248,37 @@
       L.push("  object-fit: none !important; object-position: -9999px -9999px !important;");
       L.push("}");
     } else {
-      L.push("/* Discordアイコン：四角。スロット中央、立ち絵の下手前に表示。下端に固定。黙っている間は立ち絵と同じように暗くなる */");
+      L.push("/* Discordアイコンのカード：スロット幅いっぱいの正方形（上の角だけ丸い・黒フチ）。下端に固定。立ち絵はこのカードの後ろに立つ。");
+      L.push("   黙っている間は立ち絵と同じように暗くなる */");
       L.push('[class*="Voice_voiceState__"] img[class*="Voice_avatar__"] {');
       L.push("  position: absolute !important; z-index: 5;");
-      L.push("  width: " + m.icon + "px !important; height: " + m.icon + "px !important; box-sizing: border-box !important;");
-      L.push("  border: " + m.iconStroke + "px solid #000 !important; border-radius: 0 !important; margin: 0 !important; padding: 0 !important;");
+      L.push("  left: 0 !important; right: auto !important; bottom: 0 !important; translate: none;");
+      L.push("  width: " + m.card + "px !important; height: " + m.card + "px !important; box-sizing: border-box !important;");
+      L.push("  border: " + m.cardStroke + "px solid #000 !important; border-radius: " + m.cardRadius + "px " + m.cardRadius + "px 0 0 !important;");
+      L.push("  margin: 0 !important; padding: 0 !important;");
       L.push("  object-fit: cover !important; object-position: center !important;");
       L.push("  background: #fff !important; box-shadow: none !important;");
-      L.push("  left: 50% !important; right: auto !important; translate: -50% 0;");
-      L.push("  bottom: " + (showName ? m.iconLift : 0) + "px !important;" + (showName ? "   /* 名前がアイコンの下のほうに重なるように持ち上げる */" : ""));
       L.push("  filter: brightness(" + dark + ") !important;");
       L.push("  transition: filter .15s " + FALL_DELAY + ";");
       L.push("}");
       L.push('[class*="Voice_voiceState__"]:has(img[class*="Voice_avatarSpeaking__"]) img[class*="Voice_avatar__"] { filter: brightness(1) !important; transition: filter .1s 0s; }');
     }
-    L.push("/* 立ち絵。足元＝ブラウザソースの下端。黙っている間は暗く沈んで、下端から頭だけ出る */");
+    // アイコンあり：立ち絵の足元をカードの上端に置き、出入り（ぴょこっ／しゅっ）はカードの上端を基準にする。
+    // 黙っているときの沈む量は、頭が隠れないように上限（立ち絵の高さの CARD_MAX_SINK）で止める。
+    var sinkPx = showIcon ? Math.min(m.sink, Math.round(m.spriteH * CARD_MAX_SINK)) : m.sink;
+    if (showIcon) {
+      L.push("/* 立ち絵。足元＝アイコンのカードの上端。カードより後ろ（z-index 1 < 5）。黙っている間は暗く沈んで、カードの上端から頭だけ出る */");
+    } else {
+      L.push("/* 立ち絵。足元＝ブラウザソースの下端。黙っている間は暗く沈んで、下端から頭だけ出る */");
+    }
     L.push('[class*="Voice_voiceState__"]::before {');
-    L.push('  content: ""; position: absolute; z-index: 1; left: 0; width: 100%; height: ' + m.spriteH + "px; bottom: 0;");
+    L.push('  content: ""; position: absolute; z-index: 1; left: 0; width: 100%; height: ' + m.spriteH + "px; bottom: " + (showIcon ? m.card + "px" : "0") + ";");
     L.push("  background: center bottom / contain no-repeat; image-rendering: pixelated;");
     L.push("  /* 喋っているときの画像（--sprite-jump）も重ねて指定し、先に読み込んでおく（切り替わりのちらつき防止）。");
     L.push("     上のレイヤー＝--sprite なので、黙っているときは idle が見える */");
     L.push("  background-image: var(--sprite), var(--sprite-jump);");
     L.push("  filter: brightness(" + dark + ");");
-    L.push("  translate: 0 " + m.sink + "px;   /* 上下の出入り（translate プロパティ。scale と分けて指定） */");
+    L.push("  translate: 0 " + sinkPx + "px;   /* 上下の出入り（translate プロパティ。scale と分けて指定） */");
     L.push("  scale: 1 1;                  /* 左右反転 */");
     L.push("  /* 話し終わりに戻るとき：少し待って（短い途切れでちらつかないように）しゅっ と下がる */");
     L.push("  transition: translate " + FALL + " " + FALL_EASE + " " + FALL_DELAY + ", filter .15s " + FALL_DELAY + ";");
@@ -297,12 +308,12 @@
       L.push("/* 名前（白文字・黒フチ）。ブラウザソースの下端のすぐ上に固定 */");
       L.push('[class*="Voice_voiceState__"] [class*="Voice_user__"] {');
       L.push("  position: absolute !important; z-index: " + (showIcon ? 6 : 4) + "; left: 0; width: 100%; margin: 0 !important; padding: 0 !important;" + (showIcon ? "   /* アイコンより手前 */" : ""));
-      L.push("  bottom: " + (showIcon ? m.nameBottomIcon : m.nameGap) + "px; text-align: center; background: none !important;");
+      L.push("  bottom: " + (showIcon ? m.card + m.cardNameGap : m.nameGap) + "px; text-align: center; background: none !important;" + (showIcon ? "   /* カードの上端のすぐ上 */" : ""));
       L.push("}");
       L.push('[class*="Voice_voiceState__"] [class*="Voice_name__"] {');
       L.push("  background: none !important; padding: 0 !important; margin: 0 !important; border-radius: 0 !important;");
-      L.push('  color: #fff !important; font: ' + (font.weight || 900) + ' ' + m.nameFont + 'px/1 ' + font.stack + ' !important;');
-      L.push("  -webkit-text-stroke: " + m.nameStroke + "px #000; paint-order: stroke fill; letter-spacing: 1px; white-space: nowrap;");
+      L.push('  color: #fff !important; font: ' + (font.weight || 900) + ' ' + (showIcon ? m.cardNameFont : m.nameFont) + 'px/1 ' + font.stack + ' !important;');
+      L.push("  -webkit-text-stroke: " + (showIcon ? m.cardNameStroke : m.nameStroke) + "px #000; paint-order: stroke fill; letter-spacing: 1px; white-space: nowrap;");
       L.push("}");
     }
 
@@ -352,7 +363,7 @@
       }
       if (cfg.showName !== false && cfg.replaceName !== false && mm.name) {
         L.push(sel + ' [class*="Voice_name__"] { font-size: 0 !important; }');
-        L.push(sel + ' [class*="Voice_name__"]::after { content: "' + cssStr(mm.name) + '"; font-size: ' + m.nameFont + "px; }");
+        L.push(sel + ' [class*="Voice_name__"]::after { content: "' + cssStr(mm.name) + '"; font-size: ' + (showIcon ? m.cardNameFont : m.nameFont) + "px; }");
       }
     });
 
