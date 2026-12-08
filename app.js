@@ -16,7 +16,7 @@
   function renderSize() {
     var m = P.metrics(cfg);
     var n = Math.max(2, cfg.members.length);
-    var w = m.pitch * n + m.vb, h = m.sqH + m.spriteH + m.hop + m.hb + 70;
+    var w = m.pitch * n, h = m.spriteH + m.hop + 20;
     $("size").innerHTML = "OBSのブラウザソースの<b>推奨サイズ</b>：幅 <b>" + w + "</b> px（" + m.pitch + "px × 人数）／高さ <b>" + h +
       "</b> px　※ボイスチャンネルに同時にいる最大人数ぶんの幅にしてください。";
   }
@@ -62,7 +62,7 @@
       sync();
 
       var del = document.createElement("button"); del.type = "button"; del.className = "danger"; del.textContent = "✕"; del.title = "この行を削除";
-      del.onclick = function () { cfg.members.splice(i, 1); if (!cfg.members.length) cfg.members.push({ name: "", id: "", sprite: "member1", customUrl: "" }); buildRows(); persist(); updateMsg(); };
+      del.onclick = function () { cfg.members.splice(i, 1); if (!cfg.members.length) cfg.members.push({ name: "", id: "", sprite: "blue", customUrl: "" }); buildRows(); persist(); updateMsg(); };
 
       [num, name, id, wrap, del].forEach(function (e) { r.appendChild(e); });
       rowsEl.appendChild(r);
@@ -88,7 +88,7 @@
   };
 
   function bindOptions() {
-    [["showSquares"], ["showIcon"], ["showName"], ["replaceName"], ["hideUnregistered"]].forEach(function (k) {
+    [["turn"], ["showName"], ["replaceName"], ["hideUnregistered"]].forEach(function (k) {
       var el = $(k[0]); el.checked = !!cfg[k[0]];
       el.onchange = function () { cfg[k[0]] = el.checked; persist(); };
     });

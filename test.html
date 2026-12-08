@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="sprites/member1.png">
+<link rel="icon" href="sprites/blue.png">
 <title>テスト画面 | PICO PARK風 Discord話者オーバーレイ</title>
 <style>
   html, body { margin: 0; height: 100%; }
@@ -97,8 +97,8 @@
     if (!act.length) { // まだ何も登録していないとき：見本を出す
       act = [{ name: "見本1", id: "111111111111111111" }, { name: "見本2", id: "222222222222222222" }];
       var demo = P.defaultConfig(); demo.members = [
-        { name: "見本1", id: "111111111111111111", sprite: "member1", customUrl: "" },
-        { name: "見本2", id: "222222222222222222", sprite: "member2", customUrl: "" }];
+        { name: "見本1", id: "111111111111111111", sprite: "blue", customUrl: "" },
+        { name: "見本2", id: "222222222222222222", sprite: "gray", customUrl: "" }];
       css = P.generateCss(demo); style.textContent = css; box.value = css;
     }
     build(act);
