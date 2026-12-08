@@ -38,11 +38,21 @@
   }
   function spriteUrl(id, pose) { return baseUrl() + "sprites/picocat_" + id + "_" + (pose || "idle") + ".png"; }
 
+  // 生成CSSに埋め込む立ち絵（data: URI）。sprite-data.js で定義。
+  // Discord StreamKit は CSP（img-src）で github.io の画像をブロックするため、URL参照ではなく data: URI を使う。
+  function spriteData(id, pose) {
+    var d = global.PICO_SPRITE_DATA || {};
+    return d[id + "_" + (pose || "idle")] || "";
+  }
+  // 画面表示（サムネイル・favicon）用：data: URI があればそれ、なければファイルURL
+  function spriteSrc(id, pose) { return spriteData(id, pose) || spriteUrl(id, pose); }
+  function spriteVarName(id, pose) { return "--pico-" + id + "-" + (pose || "idle"); }
+
   function defaultConfig() {
     return {
       members: [
-        { name: "", id: "", sprite: "blue", customUrl: "", customJumpUrl: "" },
-        { name: "", id: "", sprite: "gray", customUrl: "", customJumpUrl: "" }
+        { name: "", id: "", sprite: "blue", customUrl: "", customJumpUrl: "", customData: "", customJumpData: "" },
+        { name: "", id: "", sprite: "gray", customUrl: "", customJumpUrl: "", customData: "", customJumpData: "" }
       ],
       sinkRatio: DEFAULT_SINK,   // 黙っているとき沈む量（立ち絵の高さに対する割合）
       dark: 0.5,        // 黙っているときの明るさ
@@ -72,7 +82,8 @@
         var sp = String(m.sprite || "none");
         if (SPRITE_ALIAS[sp]) sp = SPRITE_ALIAS[sp];
         return { name: String(m.name || ""), id: String(m.id || ""), sprite: sp,
-                 customUrl: String(m.customUrl || ""), customJumpUrl: String(m.customJumpUrl || "") };
+                 customUrl: String(m.customUrl || ""), customJumpUrl: String(m.customJumpUrl || ""),
+                 customData: String(m.customData || ""), customJumpData: String(m.customJumpData || "") };
       });
       return out;
     } catch (e) { return d; }
@@ -88,7 +99,23 @@
   function commentStr(s) { return String(s || "").replace(/\*\//g, "* /").replace(/[\r\n]+/g, " "); }
   function cleanUrl(s) {
     s = String(s || "").trim();
-    return /^https:\/\/[^\s"'()\\]+$/.test(s) ? s : "";
+    if (/^https:\/\/[^\s"'()\\]+$/.test(s)) return s;
+    // ジェネレーターで読み込んだローカル画像（data: URI）
+    if (/^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+\/=]+$/.test(s)) return s;
+    return "";
+  }
+  // カスタムURLが Discord StreamKit の CSP（img-src）で許可されているホストかどうか（推定）
+  var CSP_ALLOWED = [
+    /^https:\/\/([^\/]+\.)?discordapp\.net\//i, /^https:\/\/([^\/]+\.)?discordapp\.com\//i, /^https:\/\/([^\/]+\.)?discord\.com\//i,
+    /^https:\/\/i\.scdn\.co\//i, /^https:\/\/i\.ytimg\.com\//i, /^https:\/\/i\.imgur\.com\//i,
+    /^https:\/\/media\.tenor\.co(m)?\//i, /^https:\/\/c\.tenor\.com\//i, /^https:\/\/([^\/]+\.)?youtube\.com\//i,
+    /^https:\/\/([^\/]+\.)?giphy\.com\//i, /^https:\/\/static-cdn\.jtvnw\.net\//i, /^https:\/\/pbs\.twimg\.com\//i
+  ];
+  function cspAllowedUrl(s) {
+    s = cleanUrl(s);
+    if (!s) return true;                       // 空・不正はここでは判定しない
+    if (s.indexOf("data:") === 0) return true;  // data: は許可
+    return CSP_ALLOWED.some(function (re) { return re.test(s); });
   }
   function num(v, lo, hi, def) { v = Number(v); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; }
 
@@ -109,7 +136,8 @@
   function activeMembers(cfg) {
     return cfg.members.map(function (m) {
       return { name: String(m.name || "").trim(), id: cleanId(m.id), sprite: m.sprite,
-               customUrl: m.customUrl, customJumpUrl: m.customJumpUrl };
+               customUrl: m.customUrl, customJumpUrl: m.customJumpUrl,
+               customData: m.customData, customJumpData: m.customJumpData };
     }).filter(function (m) { return validId(m.id); });
   }
 
@@ -185,6 +213,28 @@
     }
 
     var act = activeMembers(cfg);
+
+    // 使われている公式立ち絵を洗い出し、:root に data: URI を1回ずつだけ定義する（同じ色を複数人が使っても1回）
+    var usedSprites = [];
+    act.forEach(function (mm) {
+      var sp = SPRITE_ALIAS[mm.sprite] || mm.sprite;
+      if (mm.sprite !== "custom" && SPRITES.some(function (s) { return s.id === sp; }) && usedSprites.indexOf(sp) < 0) usedSprites.push(sp);
+    });
+    var definedVars = {};
+    if (usedSprites.length) {
+      L.push("");
+      L.push("/* 立ち絵の画像データ（data: URI）。StreamKit の CSP で外部サイトの画像はブロックされるため、CSS内に直接埋め込んでいます */");
+      // html:root は詳細度が :root より高く、StreamKit 側のスタイルに変数を上書きされにくい
+      L.push("html:root {");
+      usedSprites.forEach(function (sp) {
+        ["idle", "jump"].forEach(function (pose) {
+          var d = spriteData(sp, pose);
+          if (d) { L.push("  " + spriteVarName(sp, pose) + ': url("' + d + '");'); definedVars[spriteVarName(sp, pose)] = 1; }
+        });
+      });
+      L.push("}");
+    }
+
     act.forEach(function (mm) {
       var sel = '[class*="Voice_voiceState__"]:has(img[src*="/avatars/' + mm.id + '/"])';
       L.push("");
@@ -192,13 +242,20 @@
       var idle = "", jump = "";
       var sp = SPRITE_ALIAS[mm.sprite] || mm.sprite;
       if (mm.sprite === "custom") {
-        idle = cleanUrl(mm.customUrl); jump = cleanUrl(mm.customJumpUrl);
+        idle = cleanUrl(mm.customData) || cleanUrl(mm.customUrl);
+        jump = cleanUrl(mm.customJumpData) || cleanUrl(mm.customJumpUrl);
         if (!idle) idle = jump;      // 片方だけの指定なら、その画像を両方に使う
         if (!jump) jump = idle;
+        if (idle) L.push(sel + ' { --sprite: url("' + idle + '"); --sprite-jump: url("' + jump + '"); }');
       } else if (SPRITES.some(function (s) { return s.id === sp; })) {
-        idle = spriteUrl(sp, "idle"); jump = spriteUrl(sp, "jump");
+        var vi = spriteVarName(sp, "idle"), vj = spriteVarName(sp, "jump");
+        if (definedVars[vi] && definedVars[vj]) {
+          L.push(sel + " { --sprite: var(" + vi + "); --sprite-jump: var(" + vj + "); }");
+        } else {
+          // sprite-data.js が読み込めていない場合の保険（github.io のURL。OBSでは表示されない可能性あり）
+          L.push(sel + ' { --sprite: url("' + spriteUrl(sp, "idle") + '"); --sprite-jump: url("' + spriteUrl(sp, "jump") + '"); }');
+        }
       }
-      if (idle) L.push(sel + ' { --sprite: url("' + idle + '"); --sprite-jump: url("' + jump + '"); }');
       if (cfg.showName !== false && cfg.replaceName !== false && mm.name) {
         L.push(sel + ' [class*="Voice_name__"] { font-size: 0 !important; }');
         L.push(sel + ' [class*="Voice_name__"]::after { content: "' + cssStr(mm.name) + '"; font-size: ' + m.nameFont + "px; }");
@@ -224,7 +281,7 @@
 
   global.PicoOverlay = {
     SPRITES: SPRITES, MAX_MEMBERS: MAX_MEMBERS, STORAGE_KEY: STORAGE_KEY,
-    baseUrl: baseUrl, spriteUrl: spriteUrl,
+    baseUrl: baseUrl, spriteUrl: spriteUrl, spriteData: spriteData, spriteSrc: spriteSrc, cspAllowedUrl: cspAllowedUrl,
     defaultConfig: defaultConfig, loadConfig: loadConfig, saveConfig: saveConfig,
     cleanId: cleanId, validId: validId, cleanUrl: cleanUrl,
     metrics: metrics, activeMembers: activeMembers,

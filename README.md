@@ -24,17 +24,29 @@ Discordのボイスチャンネルで **話している人だけが、ぴょこ�
 テスト画面：https://mizuno-kazunari.github.io/pico-park-discord-overlay/test.html
 （ジェネレーターの設定がそのまま反映されます。キャラをクリックで話す／黙るを切り替え。別のCSSを貼って試すこともできます）
 
+テスト画面には、StreamKit と同じ画像の制限（CSP の `img-src`）を `<meta>` で入れてあるので、OBSと同じ条件で立ち絵が出るか確認できます。ただし、テスト画面は立ち絵と同じ github.io 上にあるため、`'self'` を入れると github.io の画像まで許可されてしまいます。そのため `'self'` だけ外しています。
+
 ### DiscordのユーザーIDの調べ方
 Discord の「ユーザー設定 → 詳細設定」で **開発者モード** をオン → ボイスチャンネルなどでその人を **右クリック → 「ユーザーIDをコピー」**（数字17〜19桁ほど）。
 
 ### 注意
 - **Discordの標準アイコンのまま（自分でアイコン画像を設定していない）人は判別できません。** アイコン画像URLにユーザーIDが入っていないためです。
 - OBS は CSS の `:has()` が使える新しめのもの（Chromium 105 相当以上）が必要です。
-- 立ち絵は生成CSSから、このサイト（GitHub Pages）上の画像を直接読み込みます。ネットにつながっていないと立ち絵は出ません。
+- **名前が出ないとき**：「2. 設定」の **「名前を表示する」がオン** になっているか確認してください。
+- **立ち絵が出ない（OBS）**：以前のバージョンで作ったCSSは、立ち絵を GitHub Pages（github.io）の画像URLで参照していました。Discord StreamKit はセキュリティ設定（Content-Security-Policy の `img-src`）で github.io などの画像をブロックするため、OBSでは立ち絵が表示されませんでした。現在のジェネレーターは、立ち絵の画像データを **CSSの中に直接埋め込む（data: URI）** ので、この制限を受けません。**以前のCSSを使っている場合は、ジェネレーターで作り直して貼り直してください。**
+- **カスタムURLの画像が出ない**：カスタムURLで指定した画像も同じ制限を受けます。OBSで表示できるのは、StreamKit が許可している画像置き場（例：`i.imgur.com`、`cdn.discordapp.com` / `media.discordapp.net`）の画像だけです。確実にしたい場合は、ジェネレーターのカスタム欄にある **「ファイルを選ぶ」** でPCの画像を読み込んでください（CSSに埋め込まれます）。
 
 ## 立ち絵を差し替える（リポジトリの管理者向け）
 
-立ち絵は `sprites/` の PNG（340×394、透過。公式素材 512×512 から透明な余白を切り落としたもの）です。キャラごとに **idle（黙っているとき）** と **jump（喋っているとき）** の2枚があります。**同じファイル名で上書きして push するだけ**で、すでに配ったCSSの立ち絵も自動で変わります（GitHub Pages のキャッシュで反映に数分、OBS側のキャッシュでさらに少し遅れることがあります）。
+立ち絵は `sprites/` の PNG（340×394、透過。公式素材 512×512 から透明な余白を切り落としたもの）です。キャラごとに **idle（黙っているとき）** と **jump（喋っているとき）** の2枚があります。
+
+生成CSSに埋め込む画像データは `sprite-data.js` にあります。`sprites/` の PNG を差し替えたら、次の手順で作り直してください。
+
+1. 可逆圧縮（任意）：`oxipng -o max --strip safe sprites/*.png`
+2. `python3 tools/build_sprite_data.py` で `sprite-data.js` を作り直す
+3. commit して push
+
+すでに配ったCSSには古い画像が埋め込まれたままなので、**利用者はCSSを作り直して貼り直す必要があります。**
 
 | ジェネレーターの選択肢 | 公式ファイル名 | リポジトリのファイル |
 |---|---|---|
@@ -69,10 +81,12 @@ Discord の「ユーザー設定 → 詳細設定」で **開発者モード** �
 - `index.html` / `app.js` / `style.css` … ジェネレーター画面
 - `overlay.js` … CSS 生成ロジック（ジェネレーターとテスト画面で共用）
 - `test.html` … StreamKit と同じ DOM を模したテスト画面
-- `sprites/` … 立ち絵 PNG
+- `sprites/` … 立ち絵 PNG（元画像）
+- `sprite-data.js` … 立ち絵を data: URI（base64）にしたもの。生成CSSへの埋め込みに使う
+- `tools/build_sprite_data.py` … `sprites/` から `sprite-data.js` を作り直すスクリプト
 
 ## フォークして使う場合
-GitHub Pages 上（`*.github.io`）で開けば、生成CSSの画像URLは自動でそのサイトのURLになります。
+生成CSSの立ち絵は `sprite-data.js` の data: URI から埋め込まれるので、置き場所（GitHub Pages・フォーク・手元のファイル）に関係なく同じように動きます。フォークで立ち絵を変えた場合は `tools/build_sprite_data.py` で `sprite-data.js` を作り直してください。
 
 ## ライセンス・権利
 PICO PARK・Discord はそれぞれの権利者の商標・著作物です。立ち絵に使用している画像は PICO PARK の公式プレス素材で、著作権は © TECOPARK に帰属します。

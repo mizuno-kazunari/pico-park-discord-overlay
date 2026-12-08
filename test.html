@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="sprites/picocat_blue_idle.png">
+<!-- Discord StreamKit（streamkit.discord.com）と同じ画像の制限（CSP img-src）を再現。github.io などの画像はブロックされ、data: の画像は表示されます。
+     StreamKit の実際の指定は img-src 'self' blob: data: … ですが、このテスト画面は立ち絵と同じ github.io 上にあるため、
+     'self' を入れると github.io の画像まで許可されてしまいます。そこで 'self' だけ外しています。 -->
+<meta http-equiv="Content-Security-Policy" content="img-src blob: data: https://*.discordapp.net https://*.discordapp.com https://*.discord.com https://i.scdn.co https://i.ytimg.com https://i.imgur.com https://media.tenor.co https://media.tenor.com https://c.tenor.com https://*.youtube.com https://*.giphy.com https://static-cdn.jtvnw.net https://pbs.twimg.com">
+<link rel="icon" href="data:,">
 <title>テスト画面 | PICO PARK風 Discord話者オーバーレイ</title>
 <style>
   html, body { margin: 0; height: 100%; }
@@ -45,6 +49,7 @@
 </div>
 
 <style id="gen-css"></style>
+<script src="sprite-data.js"></script>
 <script src="overlay.js"></script>
 <script>
 (function () {

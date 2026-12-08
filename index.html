@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PICO PARK風 Discord話者オーバーレイ CSSジェネレーター</title>
-<link rel="icon" href="sprites/picocat_blue_idle.png">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -38,7 +38,8 @@
       <li><b>アイコンを設定していない人（Discordの標準アイコンの人）は判別できません。</b>アイコン画像のURLにユーザーIDが入っていないためです。その人には自分のアイコンを設定してもらってください。</li>
       <li>OBSは新しめのバージョン（CSSの <code>:has()</code> が使える Chromium 105 以上相当）が必要です。</li>
       <li>ここに入力した内容は<b>このブラウザの中（localStorage）にだけ</b>保存されます。サーバーには送られません。別のブラウザ・端末には引き継がれません。</li>
-      <li>立ち絵の画像はこのサイトから読み込まれます。画像が差し替えられると、CSSを作り直さなくても表示が変わります（ブラウザ・OBSのキャッシュで反映が少し遅れることがあります）。</li>
+      <li><b>名前が出ないとき</b>：「2. 設定」の<b>「名前を表示する」がオン</b>になっているか確認してください。オフだと名前は表示されません。</li>
+      <li>立ち絵の画像は、生成したCSSの中に画像データ（data: URI）として埋め込まれます。Discord StreamKit はセキュリティ設定（CSP）で github.io など外部サイトの画像をブロックするためです。そのため、<b>立ち絵を差し替えたときは、CSSを作り直して貼り直してください</b>。</li>
     </ul>
   </details>
 </section>
@@ -63,6 +64,7 @@
     </div>
     <div>
       <label><input type="checkbox" id="showName"> 名前を表示する</label>
+      <div class="sub">名前を出すには、このチェックを<b>オン</b>にしてください。</div>
     </div>
     <div>
       <label><input type="checkbox" id="replaceName"> 入力した表示名で置き換える</label>
@@ -91,6 +93,7 @@
 <section>
   <h2>3. 生成されたCSS</h2>
   <div class="size" id="size"></div>
+  <div class="cssinfo" id="cssInfo"></div>
   <div class="bar">
     <button type="button" class="primary" id="copy">CSSをコピー</button>
     <a href="test.html" target="_blank" rel="noopener"><button type="button">テスト画面を別タブで開く</button></a>
@@ -110,6 +113,7 @@
     <li>選べるキャラは、公式の PICO PARK プレス素材の9色（青・赤・黄・緑・オレンジ・ピンク・紫・白（グレー）・ベージュ）です。</li>
     <li><b>黙っているとき</b>は立ち下がり（idle）の絵、<b>喋っているとき</b>はジャンプ（jump）の絵に切り替わります。</li>
     <li>「カスタムURL」を選ぶと、自分で用意した画像のURL（<code>https://</code> で始まる透過PNG）を直接指定できます。「黙っているとき」「喋っているとき」を別々に指定でき、片方だけなら両方にその画像が使われます。</li>
+    <li><b>カスタムURLの注意：</b>OBS（Discord StreamKit）では、セキュリティ設定（CSP の <code>img-src</code>）で許可された画像置き場の画像しか表示されません。例：<code>i.imgur.com</code>、<code>cdn.discordapp.com</code> / <code>media.discordapp.net</code>。github.io やほとんどのサイトの画像は表示されません。確実にしたい場合は、カスタムURLを選んだときに出る<b>「ファイルを選ぶ」</b>でPCの画像を読み込んでください（CSSに画像データとして埋め込まれます）。</li>
     <li>立ち絵の画像は、PICO PARK の公式プレス素材です（© TECOPARK）。このツール自体はファンメイドの非公式ツールで、PICO PARK・Discord の公式とは関係ありません。</li>
   </ul>
 </section>
@@ -117,6 +121,7 @@
 <footer>
   PICO PARK風 Discord話者オーバーレイ（ファンメイドの非公式ツール。PICO PARK・Discordの公式とは関係ありません）
 </footer>
+<script src="sprite-data.js"></script>
 <script src="overlay.js"></script>
 <script src="app.js"></script>
 </body>

@@ -9,6 +9,9 @@
     P.saveConfig(cfg);
     var css = P.generateCss(cfg);
     out.value = css;
+    var kb = new Blob([css]).size / 1024;
+    var embedded = (css.match(/data:image\//g) || []).length;
+    $("cssInfo").textContent = "CSSのサイズ：約 " + (kb >= 100 ? Math.round(kb) : kb.toFixed(1)) + " KB（埋め込まれた画像 " + embedded + " 個）。立ち絵はCSSの中に画像データとして入っているので、OBSではこのCSSを貼るだけで表示されます。";
     renderSize();
     try { preview.contentWindow.postMessage("pico-refresh", location.origin); } catch (e) {}
   }
@@ -51,24 +54,60 @@
       var urlJ = document.createElement("input"); urlJ.type = "text"; urlJ.className = "custom-url"; urlJ.placeholder = "喋っているとき：https://…/jump.png（空なら上と同じ）"; urlJ.value = m.customJumpUrl || "";
       var hint = document.createElement("div"); hint.className = "custom-hint";
       hint.textContent = "片方だけ入れた場合は、その画像が両方に使われます。";
+      var cspWarn = document.createElement("div"); cspWarn.className = "custom-warn";
+      cspWarn.innerHTML = "⚠ このURLの画像は、OBS（Discord StreamKit）では表示されない可能性が高いです。StreamKitはセキュリティ設定（CSP）で、i.imgur.com・cdn.discordapp.com・media.discordapp.net など一部の画像置き場以外からの画像をブロックします。github.io やほとんどのサイトは表示されません。<b>下の「ファイルを選ぶ」でPCの画像を読み込む</b>と、CSSに画像データとして埋め込まれるので確実に表示されます。";
+
+      // ローカル画像の読み込み（data: URI として CSS に埋め込む）
+      function fileRow(label, key) {
+        var box = document.createElement("div"); box.className = "file-row";
+        var lab = document.createElement("span"); lab.textContent = label + "：";
+        var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/webp,image/gif,image/jpeg";
+        var st = document.createElement("span"); st.className = "file-state";
+        var clr = document.createElement("button"); clr.type = "button"; clr.textContent = "解除"; clr.className = "small";
+        function showState() {
+          var d = m[key];
+          st.textContent = d ? "読み込み済み（" + Math.round(d.length * 3 / 4 / 1024) + " KB）" : "未選択";
+          clr.style.display = d ? "" : "none";
+        }
+        inp.onchange = function () {
+          var f = inp.files && inp.files[0]; if (!f) return;
+          if (f.size > 2 * 1024 * 1024) { alert("画像が大きすぎます（2MBまで）。小さくしてから読み込んでください。"); inp.value = ""; return; }
+          var fr = new FileReader();
+          fr.onload = function () { m[key] = String(fr.result || ""); showState(); sync(); persist(); };
+          fr.readAsDataURL(f);
+        };
+        clr.onclick = function () { m[key] = ""; inp.value = ""; showState(); sync(); persist(); };
+        showState();
+        [lab, inp, st, clr].forEach(function (e) { box.appendChild(e); });
+        return box;
+      }
+      var fileI = fileRow("黙っているときの画像ファイル", "customData");
+      var fileJ = fileRow("喋っているときの画像ファイル", "customJumpData");
+
       function sync() {
         var isC = m.sprite === "custom";
-        url.style.display = urlJ.style.display = isC ? "" : "none";
-        hint.style.display = isC && (!m.customUrl !== !m.customJumpUrl) ? "" : "none";
+        [url, urlJ, fileI, fileJ].forEach(function (e) { e.style.display = isC ? "" : "none"; });
+        var idleSrc = P.cleanUrl(m.customData) || P.cleanUrl(m.customUrl);
+        var jumpSrc = P.cleanUrl(m.customJumpData) || P.cleanUrl(m.customJumpUrl);
+        hint.style.display = isC && (!idleSrc !== !jumpSrc) ? "" : "none";
+        var blocked = isC && ((!m.customData && m.customUrl && !P.cspAllowedUrl(m.customUrl)) ||
+                              (!m.customJumpData && m.customJumpUrl && !P.cspAllowedUrl(m.customJumpUrl)));
+        cspWarn.style.display = blocked ? "" : "none";
         if (isC) {
-          thumb.src = P.cleanUrl(m.customUrl) || P.cleanUrl(m.customJumpUrl) || "";
+          thumb.src = idleSrc || jumpSrc || "";
           url.classList.toggle("bad", !!m.customUrl && !P.cleanUrl(m.customUrl));
           urlJ.classList.toggle("bad", !!m.customJumpUrl && !P.cleanUrl(m.customJumpUrl));
         }
         else if (m.sprite === "none") thumb.removeAttribute("src");
-        else thumb.src = P.spriteUrl(m.sprite, "idle");
+        else thumb.src = P.spriteSrc(m.sprite, "idle");
         thumb.style.visibility = thumb.getAttribute("src") ? "visible" : "hidden";
       }
       sel.onchange = function () { m.sprite = sel.value; sync(); persist(); };
       url.oninput = function () { m.customUrl = url.value; sync(); persist(); };
       urlJ.oninput = function () { m.customJumpUrl = urlJ.value; sync(); persist(); };
       spr.appendChild(thumb); spr.appendChild(sel);
-      var wrap = document.createElement("div"); wrap.appendChild(spr); wrap.appendChild(url); wrap.appendChild(urlJ); wrap.appendChild(hint);
+      var wrap = document.createElement("div");
+      [spr, url, urlJ, fileI, fileJ, hint, cspWarn].forEach(function (e) { wrap.appendChild(e); });
       sync();
 
       var del = document.createElement("button"); del.type = "button"; del.className = "danger"; del.textContent = "✕"; del.title = "この行を削除";
