@@ -40,6 +40,7 @@
       <li>ここに入力した内容は<b>このブラウザの中（localStorage）にだけ</b>保存されます。サーバーには送られません。別のブラウザ・端末には引き継がれません。</li>
       <li><b>名前が出ないとき</b>：「2. 設定」の<b>「名前を表示する」がオン</b>になっているか確認してください。オフだと名前は表示されません。</li>
       <li><b>動きの改善（ぴょこっ／しゅっ）：</b>話し始めは下からぴょこっと上がり、話し終わりは少し待ってからしゅっと下がるようにしました。以前に作ったCSSを使っている場合は、ジェネレーターで<b>作り直して貼り直してください</b>。</li>
+      <li><b>大きさの変更：</b>1人分の幅（スロット）を180px（立ち絵の幅 約156px）にし、OBSのブラウザソースは<b>幅1920px</b>を基準にしました。以前に作ったCSSとはキャラの大きさが違うので、作り直して貼り直してください。以前の保存設定の「全体の大きさ」は自動で縮めて読み込みます。</li>
     <li>立ち絵の画像は、生成したCSSの中に画像データ（data: URI）として埋め込まれます。Discord StreamKit はセキュリティ設定（CSP）で github.io など外部サイトの画像をブロックするためです。そのため、<b>立ち絵を差し替えたときは、CSSを作り直して貼り直してください</b>。</li>
     </ul>
   </details>
@@ -58,6 +59,33 @@
 
 <section>
   <h2>2. 設定</h2>
+  <h3>アイコン・配置・フォント</h3>
+  <div class="opts">
+    <div>
+      <label><input type="checkbox" id="showIcon"> アイコン（Discordのアバター）を表示する</label>
+      <div class="sub">オンにすると、名前の左（名前を出さない場合は立ち絵の真下）に丸いDiscordアイコンが出ます。アイコンは下のほうに固定で、立ち絵と同じように黙っているときは暗く、喋っているときは明るくなります。</div>
+    </div>
+    <div class="wide">
+      <b>配置</b>
+      <div class="radios" id="layoutRadios">
+        <label><input type="radio" name="layout" value="left"> 左詰め</label>
+        <label><input type="radio" name="layout" value="right"> 右詰め</label>
+        <label><input type="radio" name="layout" value="center"> 中央から等間隔</label>
+        <label><input type="radio" name="layout" value="spread"> 横幅いっぱいに等間隔</label>
+      </div>
+      <div class="sub">OBSのブラウザソースの幅全体に対して、キャラをどこに並べるかです。「横幅いっぱいに等間隔」は、両端の余白とキャラの間の余白がすべて同じになります。</div>
+    </div>
+    <div class="wide">
+      <label>名前のフォント：
+        <select id="font"></select></label>
+      <div id="fontCustomBox" class="sub" hidden>
+        <label>フォント名：<input type="text" id="fontCustom" placeholder="例：パンダベーカリー" style="width:16em"></label>
+      </div>
+      <div class="sub">「Panda Bakery（パンダベーカリー）」など、PCに入っているフォントの名前を使います。Google Fontsのものを選んだ場合は、Google Fontsから読み込む指定がCSSに入ります（配信者のPCに入っていなくても出ます）。<br>
+        ※OBSで動いているのはStreamKitのページで、そのページのセキュリティ設定（CSP）により、Google Fontsの「CSS」を読み込む方法はブロックされます。そのため、Google Fontsのフォントファイルの場所を直接指定する形にしています（StreamKitのCSPで許可されていることを確認済み）。PCに入っているフォントを名前で指定する方法は、CSPの影響を受けません。</div>
+    </div>
+  </div>
+  <h3>その他</h3>
   <div class="opts">
     <div>
       <label><input type="checkbox" id="turn"> 喋っている時に左右を向く</label>
@@ -85,8 +113,8 @@
     </div>
     <div>
       <label>全体の大きさ：<span id="scaleVal"></span>
-        <input type="range" id="scale" min="0.3" max="1.5" step="0.05"></label>
-      <div class="sub">人数が多いときは小さくすると、OBSのブラウザソースの幅が狭くて済みます。</div>
+        <input type="range" id="scale" min="0.5" max="1.67" step="0.01"></label>
+      <div class="sub">1人分の幅（スロット）は、標準（1.00倍）で180pxです。0.5倍＝90px〜1.67倍＝300px。人数が多いときは小さくしてください。</div>
     </div>
   </div>
 </section>
@@ -123,6 +151,7 @@
   PICO PARK風 Discord話者オーバーレイ（ファンメイドの非公式ツール。PICO PARK・Discordの公式とは関係ありません）
 </footer>
 <script src="sprite-data.js"></script>
+<script src="font-faces.js"></script>
 <script src="overlay.js"></script>
 <script src="app.js"></script>
 </body>

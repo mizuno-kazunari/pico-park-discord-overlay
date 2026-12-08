@@ -48,3 +48,7 @@ summary { cursor: pointer; font-weight: 700; }
   .row .spr { grid-column: 2 / 4; }
   .row.head { display: none; }
 }
+.opts .wide { grid-column: 1 / -1; }
+.opts .radios { margin: 4px 0; }
+.opts .radios label { display: inline-block; margin-right: 18px; }
+h3 { font-size: 15px; margin: 14px 0 6px; }

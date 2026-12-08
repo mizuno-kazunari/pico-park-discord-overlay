@@ -19,9 +19,11 @@
   function renderSize() {
     var m = P.metrics(cfg);
     var n = Math.max(2, cfg.members.length);
-    var w = m.pitch * n, h = m.spriteH + m.hop + 20;
-    $("size").innerHTML = "OBSのブラウザソースの<b>推奨サイズ</b>：幅 <b>" + w + "</b> px（" + m.pitch + "px × 人数）／高さ <b>" + h +
-      "</b> px　※ボイスチャンネルに同時にいる最大人数ぶんの幅にしてください。";
+    var need = m.pitch * n, h = m.spriteH + m.hop + 20;
+    var maxN = Math.floor(P.DESIGN_W / m.pitch);
+    $("size").innerHTML = "OBSのブラウザソースの<b>推奨サイズ</b>：幅 <b>" + P.DESIGN_W + "</b> px／高さ <b>" + h +
+      "</b> px　（1人分の幅 " + m.pitch + "px × 登録 " + n + "人 ＝ 横に必要な幅 " + need + "px。幅 " + P.DESIGN_W + "px なら最大 " + maxN +
+      "人まで並びます）<br>※配置（左詰め・右詰め・中央から等間隔・横幅いっぱいに等間隔）は、このブラウザソースの幅全体を基準に決まります。";
   }
 
   function buildRows() {
@@ -137,16 +139,32 @@
   };
 
   function bindOptions() {
-    [["turn"], ["showName"], ["replaceName"], ["hideUnregistered"]].forEach(function (k) {
+    [["turn"], ["showName"], ["replaceName"], ["hideUnregistered"], ["showIcon"]].forEach(function (k) {
       var el = $(k[0]); el.checked = !!cfg[k[0]];
       el.onchange = function () { cfg[k[0]] = el.checked; persist(); };
     });
     [["sinkRatio", "sinkVal", function (v) { return Math.round(v * 100) + "%"; }],
      ["dark", "darkVal", function (v) { return Math.round(v * 100) + "%"; }],
-     ["scale", "scaleVal", function (v) { return "×" + Number(v).toFixed(2); }]].forEach(function (k) {
+     ["scale", "scaleVal", function (v) { return "×" + Number(v).toFixed(2) + "（1人 " + Math.round(180 * Number(v)) + "px）"; }]].forEach(function (k) {
       var el = $(k[0]), lab = $(k[1]); el.value = cfg[k[0]]; lab.textContent = k[2](el.value);
       el.oninput = function () { cfg[k[0]] = Number(el.value); lab.textContent = k[2](el.value); persist(); };
     });
+    // 配置
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="layout"]'), function (r) {
+      r.checked = r.value === cfg.layout;
+      r.onchange = function () { if (r.checked) { cfg.layout = r.value; persist(); } };
+    });
+    // フォント
+    var fsel = $("font"), fbox = $("fontCustomBox"), ftxt = $("fontCustom");
+    if (!fsel.options.length) {
+      P.FONTS.forEach(function (f) {
+        var o = document.createElement("option"); o.value = f.id; o.textContent = f.label; fsel.appendChild(o);
+      });
+    }
+    fsel.value = cfg.font; ftxt.value = cfg.fontCustom || "";
+    fbox.hidden = cfg.font !== "custom";
+    fsel.onchange = function () { cfg.font = fsel.value; fbox.hidden = cfg.font !== "custom"; persist(); };
+    ftxt.oninput = function () { cfg.fontCustom = ftxt.value; persist(); };
   }
 
   $("copy").onclick = function () {
@@ -157,7 +175,7 @@
 
   // プレビュー：iframeを横幅に合わせて縮小表示
   function fitPreview() {
-    var wrap = $("previewWrap"), W = 1500, H = 700, k = Math.min(1, wrap.clientWidth / W);
+    var wrap = $("previewWrap"), W = P.DESIGN_W, H = 260, k = Math.min(1, wrap.clientWidth / W);
     preview.style.width = W + "px"; preview.style.height = H + "px";
     preview.style.transform = "scale(" + k + ")"; wrap.style.height = Math.round(H * k) + "px";
   }

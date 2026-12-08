@@ -23,8 +23,49 @@
   // 素材の実寸（透明な余白を切り落とした後）
   var SRC_W = 340, SRC_H = 394;
   var MAX_MEMBERS = 10;
-  var STORAGE_KEY = "pico-overlay-config-v3";
-  var OLD_STORAGE_KEYS = ["pico-overlay-config-v2", "pico-overlay-config-v1"];
+  var STORAGE_KEY = "pico-overlay-config-v4";
+  var OLD_STORAGE_KEYS = ["pico-overlay-config-v3", "pico-overlay-config-v2", "pico-overlay-config-v1"];
+  // ---- 配置 -------------------------------------------------------------------
+  // left   左詰め：左端から順に、スロット幅ずつ並べる
+  // right  右詰め：右端から順に並べる
+  // center 中央から等間隔：かたまりを中央に置き、キャラ同士の間隔は左詰めと同じ（スロット幅）
+  // spread 横幅いっぱいに等間隔：space-evenly。両端の余白と、キャラ同士の間隔がすべて同じになる
+  var LAYOUTS = [
+    { id: "left",   label: "左詰め",             justify: "flex-start" },
+    { id: "right",  label: "右詰め",             justify: "flex-end" },
+    { id: "center", label: "中央から等間隔",     justify: "center" },
+    { id: "spread", label: "横幅いっぱいに等間隔", justify: "space-evenly" }
+  ];
+
+  // ---- 名前のフォント ----------------------------------------------------------
+  // google: font-faces.js の @font-face（fonts.gstatic.com。StreamKit の CSP font-src で許可されている）
+  var DEFAULT_STACK = '"Noto Sans CJK JP","Yu Gothic","Meiryo","Hiragino Sans",sans-serif';
+  var FONTS = [
+    { id: "default",  label: "標準（ゴシック体）",           stack: DEFAULT_STACK },
+    { id: "rounded",  label: "M PLUS Rounded 1c（丸ゴシック）", stack: '"M PLUS Rounded 1c",' + DEFAULT_STACK, google: "rounded", weight: 800 },
+    { id: "zenmaru",  label: "Zen Maru Gothic（丸ゴシック）",  stack: '"Zen Maru Gothic",' + DEFAULT_STACK, google: "zenmaru", weight: 900 },
+    { id: "dela",     label: "Dela Gothic One（極太ゴシック）", stack: '"Dela Gothic One",' + DEFAULT_STACK, google: "dela", weight: 400 },
+    { id: "reggae",   label: "Reggae One（ポップな太字）",     stack: '"Reggae One",' + DEFAULT_STACK, google: "reggae", weight: 400 },
+    { id: "mochiy",   label: "Mochiy Pop One（ポップ体）",     stack: '"Mochiy Pop One",' + DEFAULT_STACK, google: "mochiy", weight: 400 },
+    { id: "rocknroll",label: "RocknRoll One（ロックンロール）", stack: '"RocknRoll One",' + DEFAULT_STACK, google: "rocknroll", weight: 400 },
+    { id: "panda",    label: "パンダベーカリー（PCにインストール済みの場合）", stack: '"パンダベーカリー","panda bakery",' + DEFAULT_STACK },
+    { id: "custom",   label: "自分で入力…（PCのフォント名）",  stack: "" }
+  ];
+  function fontDef(cfg) {
+    var f = FONTS.filter(function (x) { return x.id === cfg.font; })[0] || FONTS[0];
+    if (f.id === "custom") {
+      var name = String(cfg.fontCustom || "").replace(/[\u0000-\u001f;{}<>\\]/g, "").trim().replace(/^["']|["']$/g, "");
+      if (!name) return FONTS[0];
+      return { id: "custom", label: name, stack: '"' + name.replace(/"/g, "") + '",' + DEFAULT_STACK };
+    }
+    return f;
+  }
+
+  // 大きさ：1人ぶんの枠（スロット）の幅。既定 180px（1920px 幅なら 10人ぶん並ぶ）
+  var BASE_SLOT = 180, MIN_SLOT = 90, MAX_SLOT = 300;
+  var BASE_SPRITE_W = 156;   // スロット 180px のときの立ち絵の幅（残りはすき間）
+  var DESIGN_W = 1920;       // OBS ブラウザソースの基準の幅
+
   var DEFAULT_SINK = 0.32;   // 公式立ち絵：頭の下端は画像の上から約67.5%。32%沈めると頭だけ（目を含む）が出る
   var FALLBACK_BASE = "https://mizuno-kazunari.github.io/pico-park-discord-overlay/";
 
@@ -60,7 +101,11 @@
       turn: true,               // 喋っている時に左右を向く（交互に反転）
       showName: true,
       replaceName: true,        // 入力した名前でStreamKitの表示名を置き換える
-      hideUnregistered: false
+      hideUnregistered: false,
+      showIcon: false,          // Discordアイコンを表示する
+      layout: "left",           // 配置：left / right / center / spread
+      font: "default",          // 名前のフォント（FONTS の id、または custom）
+      fontCustom: ""            // 自分で入力するフォント名（PCにインストールされているフォント）
     };
   }
 
@@ -76,7 +121,15 @@
       var c = JSON.parse(raw);
       var out = Object.assign({}, d, c);
       if (fromOld) { out.sinkRatio = d.sinkRatio; }   // 旧バージョン（象の立ち絵）の沈む量は新しい立ち絵に合わないので初期値に戻す
-      delete out.showIcon; delete out.showSquares;
+      delete out.showSquares;
+      delete out.iconPos;
+      // 旧バージョン（v3以前）の「全体の大きさ」は、1人ぶん約306pxの基準だった。新しい基準（180px）に合わせて縮める
+      if (fromOld && typeof c.scale === "number") out.scale = Math.round(c.scale * (BASE_SLOT / 306) * 100) / 100;
+      out.showIcon = out.showIcon === true;
+      out.scale = num(out.scale, MIN_SLOT / BASE_SLOT, MAX_SLOT / BASE_SLOT, 1);   // スロット 90〜300px の範囲に収める
+      if (LAYOUTS.every(function (l) { return l.id !== out.layout; })) out.layout = d.layout;
+      if (out.font !== "custom" && FONTS.every(function (f) { return f.id !== out.font; })) out.font = d.font;
+      out.fontCustom = String(out.fontCustom || "");
       if (!Array.isArray(out.members) || !out.members.length) out.members = d.members;
       out.members = out.members.slice(0, MAX_MEMBERS).map(function (m) {
         var sp = String(m.sprite || "none");
@@ -120,15 +173,16 @@
   function num(v, lo, hi, def) { v = Number(v); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; }
 
   function metrics(cfg) {
-    var s = num(cfg.scale, 0.3, 2, 1);
+    var s = num(cfg.scale, MIN_SLOT / BASE_SLOT, MAX_SLOT / BASE_SLOT, 1);
     var r = function (v) { return Math.max(1, Math.round(v * s)); };
-    var spriteH = r(308);                 // 立ち絵の表示高さ（素材 340x394 を縮小表示）
-    var spriteW = Math.round(spriteH * SRC_W / SRC_H);
+    var pitch = r(BASE_SLOT);             // 1人ぶんの横幅（スロット）
+    var spriteW = r(BASE_SPRITE_W);       // 立ち絵の表示幅
+    var spriteH = Math.round(spriteW * SRC_H / SRC_W);
     return {
-      s: s, spriteH: spriteH, spriteW: spriteW,
-      pitch: spriteW + r(40),             // 1人ぶんの横幅（立ち絵＋すき間）
+      s: s, spriteH: spriteH, spriteW: spriteW, pitch: pitch,
       sink: Math.round(spriteH * num(cfg.sinkRatio, 0, 1, DEFAULT_SINK)),
-      nameFont: r(40), nameStroke: r(6), nameGap: r(10), hop: r(12)
+      nameFont: r(26), nameStroke: r(5), nameGap: r(6), hop: r(8),
+      icon: r(44), iconStroke: r(3), iconGap: r(6)
     };
   }
 
@@ -141,6 +195,15 @@
     }).filter(function (m) { return validId(m.id); });
   }
 
+  // 名前の表示幅の見積もり（em）。全角＝1em、半角＝0.58em、letter-spacing 1px ぶんを足す
+  function textWidthEm(str) {
+    var w = 0;
+    Array.from(String(str || "")).forEach(function (ch) {
+      w += /[\u0000-\u00ff\uff61-\uff9f]/.test(ch) ? 0.58 : 1;
+    });
+    return w;
+  }
+
   // ---- CSS生成 -------------------------------------------------------------
   function generateCss(cfg) {
     var m = metrics(cfg);
@@ -149,32 +212,68 @@
     var L = [];
     L.push("/* PICO PARK風 Discord話者オーバーレイ（ファンメイドの非公式ツール）");
     L.push("   ジェネレーター: " + baseUrl() + " */");
+    var layout = LAYOUTS.filter(function (l) { return l.id === cfg.layout; })[0] || LAYOUTS[0];
+    var font = fontDef(cfg);
+    var showIcon = cfg.showIcon === true;
+    var iconWithName = showIcon && cfg.showName !== false;
     L.push('html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }');
+    if (font.google && global.PICO_FONT_FACES && global.PICO_FONT_FACES[font.google]) {
+      L.push("/* 名前のフォント：" + font.label + "（Google Fonts / fonts.gstatic.com。StreamKit の CSP font-src で許可されています） */");
+      L.push(global.PICO_FONT_FACES[font.google]);
+    }
     L.push('[class*="Voice_voiceStates__"] {');
     L.push("  display: flex !important; flex-direction: row !important; gap: 0 !important; align-items: flex-end;");
+    L.push("  justify-content: " + layout.justify + " !important;   /* 配置：" + layout.label + " */");
     L.push("  list-style: none; margin: 0 !important; padding: 0 !important; height: 100vh; box-sizing: border-box;");
     L.push("}");
     L.push("/* 1人ぶんの枠。下（ブラウザソースの下端）より下にはみ出した立ち絵を隠す。上・左右は開放 */");
     L.push('[class*="Voice_voiceState__"] {');
     L.push("  --sprite: none;       /* 黙っているとき（idle） */");
     L.push("  --sprite-jump: none;  /* 喋っているとき（jump） */");
+    if (iconWithName) {
+      L.push("  --pico-icon: " + m.icon + "px; --pico-gap: " + m.iconGap + "px; --pico-name-w: 0px;   /* アイコン＋名前のかたまりの幅（--pico-name-w はメンバーごとに設定） */");
+    }
     L.push("  position: relative !important; flex: 0 0 " + m.pitch + "px; width: " + m.pitch + "px !important; height: 100% !important;");
     L.push("  margin: 0 !important; padding: 0 !important; display: block !important;");
     L.push("  clip-path: inset(-2000px -2000px 0 -2000px);");
-    L.push("}");
-    L.push("/* Discordアイコンは非表示（IDの判定と発話の検出のため、画像要素そのものは残して中身だけ枠の外に追い出す） */");
-    L.push('[class*="Voice_voiceState__"] img[class*="Voice_avatar__"] {');
-    L.push("  position: absolute !important; left: 0; bottom: 0; z-index: 3;");
-    L.push("  width: " + m.pitch + "px !important; height: 1px !important; box-sizing: border-box !important;");
-    L.push("  border: 0 !important; border-radius: 0 !important; margin: 0 !important; padding: 0 !important;");
-    L.push("  background: transparent !important; box-shadow: none !important; filter: none !important;");
-    L.push("  object-fit: none !important; object-position: -9999px -9999px !important;");
     L.push("}");
     // 動きのタイミング
     var RISE = ".26s", RISE_EASE = "cubic-bezier(.3,1.7,.55,1)";   // 話し始め：下からぴょこっ（少し行き過ぎて戻る）
     var FALL = ".18s", FALL_EASE = "ease-in", FALL_DELAY = ".12s"; // 話し終わり：少し待ってから しゅっ と下がる
     var HOP_DELAY = ".28s";                                        // ぴょこっの後に跳ね・左右反転を始める
 
+    // アイコンは名前の左に並べる（名前が非表示なら中央）。アイコン＋名前のかたまりを中央に置く。
+    // 下端に固定し、立ち絵の上下の動き（ぴょこっ／しゅっ）には付いていかない。明るさだけ立ち絵と同じタイミングで変わる。
+    var groupW = "calc(var(--pico-icon, 0px) + var(--pico-gap, 0px) + var(--pico-name-w, 0px))";
+    if (!showIcon) {
+      L.push("/* Discordアイコンは非表示（IDの判定と発話の検出のため、画像要素そのものは残して中身だけ枠の外に追い出す） */");
+      L.push('[class*="Voice_voiceState__"] img[class*="Voice_avatar__"] {');
+      L.push("  position: absolute !important; left: 0; bottom: 0; z-index: 3;");
+      L.push("  width: " + m.pitch + "px !important; height: 1px !important; box-sizing: border-box !important;");
+      L.push("  border: 0 !important; border-radius: 0 !important; margin: 0 !important; padding: 0 !important;");
+      L.push("  background: transparent !important; box-shadow: none !important; filter: none !important;");
+      L.push("  object-fit: none !important; object-position: -9999px -9999px !important;");
+      L.push("}");
+    } else {
+      L.push("/* Discordアイコン：名前の左に丸く表示（名前が非表示なら中央）。下端に固定。黙っている間は立ち絵と同じように暗くなる */");
+      L.push('[class*="Voice_voiceState__"] img[class*="Voice_avatar__"] {');
+      L.push("  position: absolute !important; z-index: 5;");
+      L.push("  width: " + m.icon + "px !important; height: " + m.icon + "px !important; box-sizing: border-box !important;");
+      L.push("  border: " + m.iconStroke + "px solid #000 !important; border-radius: 50% !important; margin: 0 !important; padding: 0 !important;");
+      L.push("  object-fit: cover !important; object-position: center !important;");
+      L.push("  background: #fff !important; box-shadow: none !important;");
+      if (iconWithName) {
+        L.push("  left: calc(50% - " + groupW + " / 2) !important; right: auto !important;");
+        // 名前の文字の中心とアイコンの中心をそろえる
+        L.push("  bottom: " + Math.max(0, Math.round(m.nameGap + m.nameFont / 2 - m.icon / 2)) + "px !important;");
+      } else {
+        L.push("  left: 50% !important; translate: -50% 0; bottom: " + m.nameGap + "px !important;");
+      }
+      L.push("  filter: brightness(" + dark + ") !important;");
+      L.push("  transition: filter .15s " + FALL_DELAY + ";");
+      L.push("}");
+      L.push('[class*="Voice_voiceState__"]:has(img[class*="Voice_avatarSpeaking__"]) img[class*="Voice_avatar__"] { filter: brightness(1) !important; transition: filter .1s 0s; }');
+    }
     L.push("/* 立ち絵。足元＝ブラウザソースの下端。黙っている間は暗く沈んで、下端から頭だけ出る */");
     L.push('[class*="Voice_voiceState__"]::before {');
     L.push('  content: ""; position: absolute; z-index: 1; left: 0; width: 100%; height: ' + m.spriteH + "px; bottom: 0;");
@@ -212,12 +311,17 @@
     } else {
       L.push("/* 名前（白文字・黒フチ）。ブラウザソースの下端のすぐ上に固定 */");
       L.push('[class*="Voice_voiceState__"] [class*="Voice_user__"] {');
-      L.push("  position: absolute !important; z-index: 4; left: 0; width: 100%; margin: 0 !important; padding: 0 !important;");
+      if (iconWithName) {
+        L.push("  position: absolute !important; z-index: 4; left: auto !important; width: max-content !important; margin: 0 !important; padding: 0 !important;");
+        L.push("  right: calc(50% - " + groupW + " / 2) !important;");
+      } else {
+        L.push("  position: absolute !important; z-index: 4; left: 0; width: 100%; margin: 0 !important; padding: 0 !important;");
+      }
       L.push("  bottom: " + m.nameGap + "px; text-align: center; background: none !important;");
       L.push("}");
       L.push('[class*="Voice_voiceState__"] [class*="Voice_name__"] {');
       L.push("  background: none !important; padding: 0 !important; margin: 0 !important; border-radius: 0 !important;");
-      L.push('  color: #fff !important; font: 900 ' + m.nameFont + 'px/1 "Noto Sans CJK JP","Yu Gothic","Meiryo","Hiragino Sans",sans-serif !important;');
+      L.push('  color: #fff !important; font: ' + (font.weight || 900) + ' ' + m.nameFont + 'px/1 ' + font.stack + ' !important;');
       L.push("  -webkit-text-stroke: " + m.nameStroke + "px #000; paint-order: stroke fill; letter-spacing: 1px; white-space: nowrap;");
       L.push("}");
     }
@@ -266,6 +370,15 @@
           L.push(sel + ' { --sprite: url("' + spriteUrl(sp, "idle") + '"); --sprite-jump: url("' + spriteUrl(sp, "jump") + '"); }');
         }
       }
+      if (iconWithName) {
+        var label = mm.name;   // 置き換えない場合は Discord 側の名前になり幅が分からないので、入力した表示名で見積もる
+        if (label) {
+          var wpx = Math.ceil(textWidthEm(label) * m.nameFont + Array.from(label).length * 1 + m.nameStroke);
+          L.push(sel + " { --pico-name-w: " + wpx + "px; }");
+        } else {
+          L.push("/* 表示名が未入力のため、名前の幅が分からず、アイコンと名前の位置がずれることがあります */");
+        }
+      }
       if (cfg.showName !== false && cfg.replaceName !== false && mm.name) {
         L.push(sel + ' [class*="Voice_name__"] { font-size: 0 !important; }');
         L.push(sel + ' [class*="Voice_name__"]::after { content: "' + cssStr(mm.name) + '"; font-size: ' + m.nameFont + "px; }");
@@ -291,6 +404,7 @@
 
   global.PicoOverlay = {
     SPRITES: SPRITES, MAX_MEMBERS: MAX_MEMBERS, STORAGE_KEY: STORAGE_KEY,
+    FONTS: FONTS, LAYOUTS: LAYOUTS, DESIGN_W: DESIGN_W,
     baseUrl: baseUrl, spriteUrl: spriteUrl, spriteData: spriteData, spriteSrc: spriteSrc, cspAllowedUrl: cspAllowedUrl,
     defaultConfig: defaultConfig, loadConfig: loadConfig, saveConfig: saveConfig,
     cleanId: cleanId, validId: validId, cleanUrl: cleanUrl,
