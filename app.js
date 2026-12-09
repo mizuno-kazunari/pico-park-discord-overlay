@@ -27,30 +27,43 @@
   function renderSize() {
     var m = P.metrics(cfg);
     var n = Math.max(2, cfg.members.length);
+    if (cfg.fixedSlots === true) n = Math.max(1, Math.min(P.FIXED_MAX, P.activeMembers(cfg).length));
     var gapPx = cfg.layout === "spread" ? 0 : Math.min(P.MAX_GAP, Math.max(P.MIN_GAP, Math.round(Number(cfg.gap) || 0)));
     var need = m.pitch * n + gapPx * (n - 1), h = recommendedHeight(m);
     var maxN = Math.floor((P.DESIGN_W + gapPx) / (m.pitch + gapPx));
     $("size").innerHTML = "OBSのブラウザソースの<b>推奨サイズ</b>：幅 <b>" + P.DESIGN_W + "</b> px／高さ <b>" + h +
-      "</b> px" + (cfg.showIcon === true ? "（アイコンあり：アイコンのカード " + m.card + "px ＋ 立ち絵 " + m.spriteH + "px ＋ 跳ね・ぴょこっの余裕）" : "") + "　（1人分の幅 " + m.pitch + "px" + (gapPx ? " ＋ 間のスペース " + gapPx + "px" : "") + " × 登録 " + n + "人 ＝ 横に必要な幅 " + need + "px。幅 " + P.DESIGN_W + "px なら最大 " + maxN +
+      "</b> px" + (cfg.showIcon === true ? "（アイコンあり：アイコンのカード " + m.card + "px ＋ 立ち絵 " + m.spriteH + "px ＋ 跳ね・ぴょこっの余裕）" : "") + "　（1人分の幅 " + m.pitch + "px" + (gapPx ? " ＋ 間のスペース " + gapPx + "px" : "") + " × " + (cfg.fixedSlots === true ? "固定の場所 " : "登録 ") + n + "人 ＝ 横に必要な幅 " + need + "px。幅 " + P.DESIGN_W + "px なら最大 " + maxN +
       "人まで並びます）<br>※配置（左詰め・右詰め・中央から等間隔・横幅いっぱいに等間隔）は、このブラウザソースの幅全体を基準に決まります。";
   }
 
   function buildRows() {
     rowsEl.innerHTML = "";
     var head = document.createElement("div"); head.className = "row head";
-    head.innerHTML = "<div></div><div>表示名（Discord名）</div><div>Discord ID（数字）</div><div>キャラ</div><div></div>";
+    head.innerHTML = "<div>順番</div><div>表示名（Discord名）</div><div>Discord ID（数字）</div><div>キャラ</div><div></div>";
     rowsEl.appendChild(head);
     cfg.members.forEach(function (m, i) {
       var r = document.createElement("div"); r.className = "row";
-      var num = document.createElement("div"); num.className = "num"; num.textContent = i + 1;
+      var num = document.createElement("div"); num.className = "num";
+      var numTxt = document.createElement("span"); numTxt.textContent = i + 1;
+      // 並べ替え（位置を固定するときは、この順番＝左からの場所の順番）
+      var up = document.createElement("button"); up.type = "button"; up.className = "mv"; up.textContent = "▲"; up.title = "1つ上へ（左へ）";
+      var dn = document.createElement("button"); dn.type = "button"; dn.className = "mv"; dn.textContent = "▼"; dn.title = "1つ下へ（右へ）";
+      up.disabled = i === 0; dn.disabled = i === cfg.members.length - 1;
+      function move(d) {
+        var j = i + d; if (j < 0 || j >= cfg.members.length) return;
+        var t = cfg.members[i]; cfg.members[i] = cfg.members[j]; cfg.members[j] = t;
+        buildRows(); persist();
+      }
+      up.onclick = function () { move(-1); }; dn.onclick = function () { move(1); };
+      [up, numTxt, dn].forEach(function (e) { num.appendChild(e); });
 
       var name = document.createElement("input"); name.type = "text"; name.placeholder = "例：かずなり"; name.value = m.name; name.maxLength = 30;
-      name.oninput = function () { m.name = name.value; persist(); };
+      name.oninput = function () { m.name = name.value; persist(); updateMsg(); };
 
       var id = document.createElement("input"); id.type = "text"; id.placeholder = "例：123456789012345678"; id.value = m.id;
       id.inputMode = "numeric"; id.autocomplete = "off";
       function checkId() { var c = P.cleanId(id.value); id.classList.toggle("bad", !!id.value && !P.validId(c)); }
-      id.oninput = function () { m.id = id.value; checkId(); persist(); };
+      id.oninput = function () { m.id = id.value; checkId(); persist(); updateMsg(); };
       id.onblur = function () { var c = P.cleanId(id.value); if (c !== id.value) { id.value = c; m.id = c; checkId(); persist(); } };
       checkId();
 
@@ -118,7 +131,7 @@
       urlJ.oninput = function () { m.customJumpUrl = urlJ.value; sync(); persist(); };
       spr.appendChild(thumb); spr.appendChild(sel);
       var wrap = document.createElement("div");
-      [spr, url, urlJ, fileI, fileJ, hint, cspWarn].forEach(function (e) { wrap.appendChild(e); });
+      [spr, url, urlJ, fileI, fileJ, hint, cspWarn, avatarBox(m)].forEach(function (e) { wrap.appendChild(e); });
       sync();
 
       var del = document.createElement("button"); del.type = "button"; del.className = "danger"; del.textContent = "✕"; del.title = "この行を削除";
@@ -130,9 +143,78 @@
     updateMsg();
   }
 
+  // 位置を固定するとき：抜けている間のカードに出すアイコン（DiscordのアイコンURL、または画像ファイルを約128pxに縮めて保存）
+  var AVATAR_PX = 128;
+  function avatarBox(m) {
+    var box = document.createElement("div"); box.className = "avatar-box";
+    var title = document.createElement("div"); title.className = "avatar-title";
+    title.textContent = "抜けている間のアイコン（位置を固定＋アイコン表示のときに使います）";
+    var line = document.createElement("div"); line.className = "avatar-line";
+    var pv = document.createElement("div"); pv.className = "avatar-pv";
+    var url = document.createElement("input"); url.type = "text"; url.className = "custom-url";
+    url.placeholder = "https://cdn.discordapp.com/avatars/…（DiscordのアイコンのURL）"; url.value = m.avatarUrl || "";
+    var file = document.createElement("input"); file.type = "file"; file.accept = "image/png,image/webp,image/gif,image/jpeg";
+    var st = document.createElement("span"); st.className = "file-state";
+    var clr = document.createElement("button"); clr.type = "button"; clr.className = "small"; clr.textContent = "解除";
+    var warn = document.createElement("div"); warn.className = "custom-warn";
+    warn.textContent = "⚠ このURLの画像は OBS（Discord StreamKit）ではブロックされる可能性が高いです。cdn.discordapp.com・media.discordapp.net のURLにするか、画像ファイルを選んでください。";
+    function sync() {
+      var src = P.cleanUrl(m.avatarData) || P.cleanUrl(m.avatarUrl);
+      pv.style.backgroundImage = src ? 'url("' + src + '")' : "";
+      pv.classList.toggle("empty", !src);
+      pv.title = src ? "" : "未保存（無地の暗いカードになります）";
+      st.textContent = m.avatarData ? "ファイルを保存済み（約 " + Math.max(1, Math.round(m.avatarData.length * 3 / 4 / 1024)) + " KB）" : (src ? "URLを使用" : "未保存：無地の暗いカード");
+      clr.style.display = m.avatarData || m.avatarUrl ? "" : "none";
+      url.classList.toggle("bad", !!m.avatarUrl && !P.cleanUrl(m.avatarUrl));
+      warn.style.display = !m.avatarData && m.avatarUrl && P.cleanUrl(m.avatarUrl) && !P.cspAllowedUrl(m.avatarUrl) ? "" : "none";
+      url.disabled = !!m.avatarData;
+      url.title = m.avatarData ? "画像ファイルを保存しているときは、ファイルが優先されます（「解除」で戻せます）" : "";
+    }
+    url.oninput = function () { m.avatarUrl = url.value.trim(); sync(); persist(); };
+    file.onchange = function () {
+      var f = file.files && file.files[0]; if (!f) return;
+      if (f.size > 8 * 1024 * 1024) { alert("画像が大きすぎます（8MBまで）。"); file.value = ""; return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          // 正方形に切り抜いて 128px に縮め、JPEG で圧縮して保存（CSSに埋め込むので小さく）
+          var c = document.createElement("canvas"); c.width = AVATAR_PX; c.height = AVATAR_PX;
+          var g = c.getContext("2d"), sw = Math.min(im.naturalWidth, im.naturalHeight);
+          g.fillStyle = "#2b2d31"; g.fillRect(0, 0, AVATAR_PX, AVATAR_PX);
+          g.imageSmoothingQuality = "high";
+          g.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sw) / 2, sw, sw, 0, 0, AVATAR_PX, AVATAR_PX);
+          m.avatarData = c.toDataURL("image/jpeg", 0.82);
+          file.value = ""; sync(); persist();
+        };
+        im.onerror = function () { alert("画像を読み込めませんでした。"); file.value = ""; };
+        im.src = String(fr.result || "");
+      };
+      fr.readAsDataURL(f);
+    };
+    clr.onclick = function () { m.avatarData = ""; m.avatarUrl = ""; url.value = ""; file.value = ""; sync(); persist(); };
+    var inputs = document.createElement("div"); inputs.className = "avatar-inputs";
+    var fl = document.createElement("div"); fl.className = "file-row";
+    var fll = document.createElement("span"); fll.textContent = "または画像ファイル：";
+    [fll, file, st, clr].forEach(function (e) { fl.appendChild(e); });
+    [url, fl, warn].forEach(function (e) { inputs.appendChild(e); });
+    line.appendChild(pv); line.appendChild(inputs);
+    box.appendChild(title); box.appendChild(line);
+    sync();
+    return box;
+  }
+
   function updateMsg() {
     var bad = cfg.members.filter(function (m) { return (m.id || m.name) && !P.validId(P.cleanId(m.id)); }).length;
-    $("msg").textContent = bad ? "IDが空または不正な行が " + bad + " 件あります（CSSには入りません）" : "";
+    var msgs = [];
+    if (bad) msgs.push("IDが空または不正な行が " + bad + " 件あります（CSSには入りません）");
+    if (cfg.fixedSlots === true) {
+      var act = P.activeMembers(cfg);
+      var noName = act.slice(0, P.FIXED_MAX).filter(function (m) { return !m.name; }).length;
+      if (noName) msgs.push("位置を固定するときは表示名を入れてください（抜けている間に出す名前です。空の行が " + noName + " 件）");
+      if (act.length > P.FIXED_MAX) msgs.push("位置を固定するときは上から " + P.FIXED_MAX + " 人までです（" + (act.length - P.FIXED_MAX) + " 人は表示されません）");
+    }
+    $("msg").textContent = msgs.join("／");
     $("add").disabled = cfg.members.length >= P.MAX_MEMBERS;
   }
 
@@ -150,7 +232,7 @@
   var optionSyncs = [];
   function bindOptions() {
     optionSyncs = [];
-    [["turn"], ["showName"], ["replaceName"], ["hideUnregistered"], ["showIcon"]].forEach(function (k) {
+    [["turn"], ["showName"], ["replaceName"], ["hideUnregistered"], ["showIcon"], ["fixedSlots"]].forEach(function (k) {
       var el = $(k[0]); el.checked = !!cfg[k[0]];
       el.onchange = function () { cfg[k[0]] = el.checked; optionSyncs.forEach(function (f) { f(); }); persist(); };
     });
@@ -160,6 +242,15 @@
       var el = $(k[0]), lab = $(k[1]); el.value = cfg[k[0]]; lab.textContent = k[2](el.value);
       el.oninput = function () { cfg[k[0]] = Number(el.value); lab.textContent = k[2](el.value); persist(); };
     });
+    // メンバーの位置を固定
+    function syncFixed() {
+      var on = cfg.fixedSlots === true;
+      rowsEl.classList.toggle("fixed", on);
+      $("hideUnregistered").disabled = on;
+      $("hideUnregisteredNote").hidden = !on;
+      if (rowsEl.children.length) updateMsg();
+    }
+    syncFixed(); optionSyncs.push(syncFixed);
     // 配置
     Array.prototype.forEach.call(document.querySelectorAll('input[name="layout"]'), function (r) {
       r.checked = r.value === cfg.layout;

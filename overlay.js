@@ -91,6 +91,20 @@
 
   var MIN_GAP = 0, MAX_GAP = 200;   // キャラクター間のスペース（px）
   var DESIGN_W = 1920;       // OBS ブラウザソースの基準の幅
+  // メンバーの位置を固定：PICO PARK の最大人数。抜けた人の「不在」表示に、ページ側の要素の ::before/::after を使う
+  var FIXED_MAX = 8;
+  // 不在表示に使う要素（StreamKit の実際のページ構造：html > head(meta charset, …, title) / body > div#root > div.Voice_voiceContainer > ul.Voice_voiceStates）。
+  // 1要素につき ::before と ::after の2つ。カード用8つ＋名前用8つ＝16。
+  var PH_HOSTS = [
+    { sel: "", pe: "::before" }, { sel: "", pe: "::after" },                                   // html
+    { sel: " > body", pe: "::before" }, { sel: " > body", pe: "::after" },
+    { sel: " #root", pe: "::before" }, { sel: " #root", pe: "::after" },
+    { sel: ' [class*="Voice_voiceContainer__"]', pe: "::before" }, { sel: ' [class*="Voice_voiceContainer__"]', pe: "::after" },
+    { sel: ' [class*="Voice_voiceStates__"]', pe: "::before" }, { sel: ' [class*="Voice_voiceStates__"]', pe: "::after" },
+    { sel: " > head", pe: "::before" }, { sel: " > head", pe: "::after" },
+    { sel: " > head > title", pe: "::before" }, { sel: " > head > title", pe: "::after" },
+    { sel: " > head > meta[charset]", pe: "::before" }, { sel: " > head > meta[charset]", pe: "::after" }
+  ];
 
   var CARD_MAX_SINK = 0.32;  // アイコンあり：黙っているときの沈む量の上限（頭＝立ち絵の上から約67%が、カードの上に必ず出るように）
   var DEFAULT_SINK = 0.32;   // 公式立ち絵：頭の下端は画像の上から約67.5%。32%沈めると頭だけ（目を含む）が出る
@@ -140,7 +154,8 @@
       cardBorderWidth: null,    // null = 標準（4px × 大きさ）
       nameOutline: "black",     // 名前の縁取り
       nameOutlineColor: "#ff8800",
-      nameOutlineWidth: null    // null = 標準（アイコンなし 5px / アイコンあり 6px × 大きさ）
+      nameOutlineWidth: null,   // null = 標準（アイコンなし 5px / アイコンあり 6px × 大きさ）
+      fixedSlots: false         // メンバーの位置を固定する（抜けた人の場所は「不在」表示で残る）
     };
   }
 
@@ -161,6 +176,7 @@
       // 旧バージョン（v3以前）の「全体の大きさ」は、1人ぶん約306pxの基準だった。新しい基準（180px）に合わせて縮める
       if (fromOld && typeof c.scale === "number") out.scale = Math.round(c.scale * (BASE_SLOT / 306) * 100) / 100;
       out.showIcon = out.showIcon === true;
+      out.fixedSlots = out.fixedSlots === true;
       out.scale = num(out.scale, MIN_SLOT / BASE_SLOT, MAX_SLOT / BASE_SLOT, 1);   // スロット 90〜300px の範囲に収める
       if (LAYOUTS.every(function (l) { return l.id !== out.layout; })) out.layout = d.layout;
       if (out.font !== "custom" && FONTS.every(function (f) { return f.id !== out.font; })) out.font = d.font;
@@ -179,7 +195,8 @@
         if (SPRITE_ALIAS[sp]) sp = SPRITE_ALIAS[sp];
         return { name: String(m.name || ""), id: String(m.id || ""), sprite: sp,
                  customUrl: String(m.customUrl || ""), customJumpUrl: String(m.customJumpUrl || ""),
-                 customData: String(m.customData || ""), customJumpData: String(m.customJumpData || "") };
+                 customData: String(m.customData || ""), customJumpData: String(m.customJumpData || ""),
+                 avatarUrl: String(m.avatarUrl || ""), avatarData: String(m.avatarData || "") };
       });
       return out;
     } catch (e) { return d; }
@@ -239,8 +256,75 @@
     return cfg.members.map(function (m) {
       return { name: String(m.name || "").trim(), id: cleanId(m.id), sprite: m.sprite,
                customUrl: m.customUrl, customJumpUrl: m.customJumpUrl,
-               customData: m.customData, customJumpData: m.customJumpData };
+               customData: m.customData, customJumpData: m.customJumpData,
+               avatarUrl: m.avatarUrl, avatarData: m.avatarData };
     }).filter(function (m) { return validId(m.id); });
+  }
+
+  // ---- メンバーの位置を固定 ---------------------------------------------------
+  function r4(v) { return Math.round(v * 10000) / 10000; }
+  function pxTerm(v) { v = r4(v); return v < 0 ? " - " + (-v) + "px" : " + " + v + "px"; }
+  // i 番目（0始まり）のスロットの左端。ブラウザソースの幅（100vw）が基準
+  function slotLeft(i, n, pitch, gap, layoutId) {
+    var step = pitch + gap, W = n * pitch + (n - 1) * gap;
+    if (layoutId === "right") return "calc(100vw" + pxTerm(i * step - W) + ")";
+    if (layoutId === "center") return "calc(50vw" + pxTerm(i * step - W / 2) + ")";
+    if (layoutId === "spread") {
+      // space-evenly と同じ：余白 (100vw - n×幅) を n+1 等分
+      var k = (i + 1) / (n + 1);
+      return "calc((100vw - " + (n * pitch) + "px) * " + r4(k) + " + " + (i * pitch) + "px)";
+    }
+    return (i * step) + "px";
+  }
+  function fixedSlotsCss(L, cfg, m, act, layout, font, showIcon, dark) {
+    var slots = act.slice(0, FIXED_MAX), n = slots.length;
+    if (!n) return;
+    var gap = layout.id === "spread" ? 0 : Math.round(num(cfg.gap, MIN_GAP, MAX_GAP, 0));
+    var has = function (mm) { return 'img[src*="/avatars/' + mm.id + '/"]'; };
+    var phDark = r4(Math.max(0.15, dark * 0.7));      // 不在のカード：黙っているときより少し暗く
+    var phNameDark = r4(Math.max(0.45, dark * 0.8));  // 不在の名前：読める程度に暗く
+    L.push("");
+    L.push("/* ==== メンバーの位置を固定（登録順に " + n + " 人ぶんの場所を確保。抜けた人の場所は「不在」表示で残り、ほかの人は動かない） ==== */");
+    L.push('[class*="Voice_voiceState__"] { position: fixed !important; top: auto !important; bottom: 0 !important; height: 100vh !important; }');
+    slots.forEach(function (mm, i) {
+      L.push('[class*="Voice_voiceState__"]:has(' + has(mm) + ") { left: " + slotLeft(i, n, m.pitch, gap, layout.id) + " !important; }   /* " + (i + 1) + "番目：" + commentStr(mm.name) + " */");
+    });
+    L.push("/* 場所のない人（未登録・" + FIXED_MAX + "人目より後）は非表示 */");
+    L.push('[class*="Voice_voiceState__"]:not(:has(' + slots.map(has).join(", ") + ")) { display: none !important; }");
+    L.push("/* 不在表示に使う head・title・meta の ::before/::after を出せるようにする（中身の文字は見えない） */");
+    L.push("html > head, html > head > title, html > head > meta[charset] { display: block !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; font-size: 0 !important; color: transparent !important; }");
+    var cardCol = outlineColor(cfg.cardBorder, cfg.cardBorderColor);
+    var cardW = cfg.cardBorderWidth === null || cfg.cardBorderWidth === undefined ? m.cardStroke : Math.round(cfg.cardBorderWidth * m.s * 10) / 10;
+    var border = cardCol === null || cardW <= 0 ? "border: 0;" : "border: " + cardW + "px solid " + cardCol + ";";
+    var showName = cfg.showName !== false;
+    var nameCol = outlineColor(cfg.nameOutline, cfg.nameOutlineColor);
+    var nameW = cfg.nameOutlineWidth === null || cfg.nameOutlineWidth === undefined ? (showIcon ? m.cardNameStroke : m.nameStroke) : Math.round(cfg.nameOutlineWidth * m.s * 10) / 10;
+    var stroke = nameCol === null || nameW <= 0 ? "-webkit-text-stroke: 0;" : "-webkit-text-stroke: " + nameW + "px " + nameCol + ";";
+    L.push("/* 不在（ボイスチャンネルにいない）：アイコンあり→保存したアイコンを暗くしたカード、アイコンなし→キャラは出さない。名前は暗く表示 */");
+    slots.forEach(function (mm, i) {
+      var absent = "html:not(:has(" + has(mm) + "))";
+      var left = slotLeft(i, n, m.pitch, gap, layout.id);
+      var c = PH_HOSTS[i], t = PH_HOSTS[FIXED_MAX + i];
+      L.push("/* 不在：" + (i + 1) + "番目 " + commentStr(mm.name) + " */");
+      if (showIcon) {
+        var av = cleanUrl(mm.avatarData) || cleanUrl(mm.avatarUrl);
+        L.push("html" + c.sel + c.pe + " {");
+        L.push("  position: fixed; z-index: 5; left: " + left + "; bottom: 0; width: " + m.card + "px; height: " + m.card + "px; box-sizing: border-box;");
+        L.push("  " + border + " border-radius: " + m.cardRadius + "px " + m.cardRadius + "px 0 0;");
+        L.push("  background: #2b2d31" + (av ? ' url("' + av + '") center / cover no-repeat' : "") + ";" + (av ? "" : "   /* アイコン未保存：無地の暗いカード */"));
+        L.push("  filter: brightness(" + phDark + "); pointer-events: none;");
+        L.push("}");
+        L.push(absent + c.sel + c.pe + ' { content: ""; }');
+      }
+      if (showName && mm.name) {
+        L.push("html" + t.sel + t.pe + " {");
+        L.push("  position: fixed; z-index: 6; left: " + left + "; bottom: " + (showIcon ? m.card + m.cardNameGap : m.nameGap) + "px; width: " + m.pitch + "px; text-align: center;");
+        L.push("  color: #fff; font: " + (font.weight || 900) + " " + (showIcon ? m.cardNameFont : m.nameFont) + "px/1 " + font.stack + ";");
+        L.push("  " + stroke + " paint-order: stroke fill; letter-spacing: 1px; white-space: nowrap; filter: brightness(" + phNameDark + "); pointer-events: none;");
+        L.push("}");
+        L.push(absent + t.sel + t.pe + ' { content: "' + cssStr(mm.name) + '"; }');
+      }
+    });
   }
 
   // ---- CSS生成 -------------------------------------------------------------
@@ -254,6 +338,7 @@
     var layout = LAYOUTS.filter(function (l) { return l.id === cfg.layout; })[0] || LAYOUTS[0];
     var font = fontDef(cfg);
     var showIcon = cfg.showIcon === true;
+    var fixed = cfg.fixedSlots === true;
     L.push('html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }');
     if (font.google && global.PICO_FONT_FACES && global.PICO_FONT_FACES[font.google]) {
       L.push("/* 名前のフォント：" + font.label + "（Google Fonts / fonts.gstatic.com。StreamKit の CSP font-src で許可されています） */");
@@ -333,16 +418,22 @@
     L.push("  scale: 1 1;                  /* 左右反転 */");
     L.push("  /* 話し終わりに戻るとき：少し待って（短い途切れでちらつかないように）しゅっ と下がる */");
     L.push("  transition: translate " + FALL + " " + FALL_EASE + " " + FALL_DELAY + ", filter .15s " + FALL_DELAY + ";");
+    if (fixed) L.push("  animation: pico-join " + RISE + " " + RISE_EASE + ";   /* 入ってきた（戻ってきた）ときに下からぴょこっ */");
     L.push("}");
     L.push("/* 話している間：ジャンプの絵になり、明るく、下からぴょこっと全身が飛び出して、小さく跳ね続ける" + (turn ? "。0.8秒で左右を交互に向く" : "") + " */");
     L.push('[class*="Voice_voiceState__"]:has(img[class*="Voice_avatarSpeaking__"])::before {');
     L.push("  filter: brightness(1); translate: 0 0;");
     L.push("  transition: translate " + RISE + " " + RISE_EASE + " 0s, filter .1s 0s;");
     L.push("  background-image: var(--sprite-jump);");   // 喋っているときは jump の画像に差し替え（上がり始めと同時）
-    L.push("  animation: pico-hop .8s ease-in-out " + HOP_DELAY + " infinite" + (turn ? ", pico-turn .8s " + HOP_DELAY + " infinite" : "") + ";");
+    L.push("  animation: " + (fixed ? "pico-join " + RISE + " " + RISE_EASE + ", " : "") + "pico-hop .8s ease-in-out " + HOP_DELAY + " infinite" + (turn ? ", pico-turn .8s " + HOP_DELAY + " infinite" : "") + ";");
     L.push("}");
     L.push("/* 跳ね：margin-bottom で上下させるので、出入り（translate）や反転（scale）とは干渉しない */");
     L.push("@keyframes pico-hop { 0%,50%,100% { margin-bottom: 0; } 25%,75% { margin-bottom: " + m.hop + "px; } }");
+    if (fixed) {
+      L.push("/* 入ってきた（戻ってきた）とき：カードの上端／下端の下から、今の位置（黙っていれば頭だけ・喋っていれば全身）までぴょこっ。");
+      L.push("   to を書かないので、そのときの位置まで上がる。同じ名前のアニメーションは喋り始め・喋り終わりでやり直されない */");
+      L.push("@keyframes pico-join { from { translate: 0 " + (m.spriteH + m.hop + 4) + "px; } }");
+    }
     if (turn) {
       L.push("/* 左右反転（段階的。なめらかに潰れない）。scale プロパティだけを変えるので、上下の出入り（translate）は消えない。");
       L.push("   反転するのは立ち絵だけで、名前は反転しない */");
@@ -424,7 +515,9 @@
       }
     });
 
-    if (cfg.hideUnregistered && act.length) {
+    if (fixed) {
+      fixedSlotsCss(L, cfg, m, act, layout, font, showIcon, dark);
+    } else if (cfg.hideUnregistered && act.length) {
       L.push("");
       L.push("/* 未登録の人は非表示 */");
       L.push('[class*="Voice_voiceState__"]:not(:has(' + act.map(function (mm) { return 'img[src*="/avatars/' + mm.id + '/"]'; }).join(", ") + ")) { display: none !important; }");
@@ -449,7 +542,7 @@
     cleanId: cleanId, validId: validId, cleanUrl: cleanUrl,
     metrics: metrics, activeMembers: activeMembers,
     MIN_GAP: MIN_GAP, MAX_GAP: MAX_GAP,
-    OUTLINE_MODES: OUTLINE_MODES, MAX_OUTLINE_W: MAX_OUTLINE_W,
+    OUTLINE_MODES: OUTLINE_MODES, MAX_OUTLINE_W: MAX_OUTLINE_W, FIXED_MAX: FIXED_MAX,
     generateCss: generateCss, parseMembersFromCss: parseMembersFromCss
   };
 })(window);

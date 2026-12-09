@@ -10,7 +10,7 @@ section > h2 { margin: 0 0 8px; font-size: 18px; }
 ol.steps li, ul.notes li { margin: 4px 0; }
 code, kbd { background: #f1ecff; padding: 1px 5px; border-radius: 4px; font-size: .92em; }
 .rows { display: grid; gap: 8px; }
-.row { display: grid; grid-template-columns: 28px minmax(120px,1fr) minmax(190px,1.4fr) minmax(170px,1fr) 44px; gap: 8px; align-items: center; }
+.row { display: grid; grid-template-columns: 34px minmax(120px,1fr) minmax(190px,1.4fr) minmax(170px,1fr) 44px; gap: 8px; align-items: center; }
 .row.head { font-size: 12px; font-weight: 700; color: #555; }
 .row input[type=text], .row select, .custom-url { width: 100%; padding: 7px 8px; border: 2px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
 .row input.bad { border-color: #d11; background: #fff0f0; }
@@ -44,7 +44,7 @@ footer { text-align: center; font-size: 12px; color: #555; padding: 20px; }
 details { margin: 6px 0; }
 summary { cursor: pointer; font-weight: 700; }
 @media (max-width: 720px) {
-  .row { grid-template-columns: 24px 1fr 1fr 40px; }
+  .row { grid-template-columns: 30px 1fr 1fr 40px; }
   .row .spr { grid-column: 2 / 4; }
   .row.head { display: none; }
 }
@@ -59,3 +59,17 @@ h3 { font-size: 15px; margin: 14px 0 6px; }
 .outlineRow .radios { margin: 0; }
 .outlineRow input[type=color] { width: 40px; height: 28px; padding: 0; vertical-align: middle; }
 .outlineRow.disabled { opacity: .5; }
+
+/* 並べ替え ▲▼ */
+.row .num { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.row .num .mv { padding: 0 4px; font-size: 10px; line-height: 16px; border: 1px solid var(--line); border-radius: 4px; background: #fff; cursor: pointer; }
+.row .num .mv:disabled { opacity: .25; cursor: default; }
+/* 抜けている間のアイコン（位置を固定するときだけ表示） */
+.rows:not(.fixed) .avatar-box { display: none; }
+.avatar-box { margin-top: 6px; padding: 6px 8px; border: 1px dashed #aaa; border-radius: 6px; background: #fafafa; font-size: 12px; }
+.avatar-title { font-weight: 700; color: #555; margin-bottom: 4px; }
+.avatar-line { display: flex; gap: 8px; align-items: flex-start; }
+.avatar-pv { flex: 0 0 48px; height: 48px; border: 2px solid #222; border-radius: 8px 8px 0 0; background: #2b2d31 center / cover no-repeat; filter: brightness(.6); }
+.avatar-inputs { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.avatar-inputs .custom-url { box-sizing: border-box; min-width: 0; }
+.avatar-inputs .file-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

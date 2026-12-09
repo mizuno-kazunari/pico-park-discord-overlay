@@ -54,7 +54,7 @@
     <button type="button" id="clear">入力をすべて消す</button>
     <span class="msg" id="msg"></span>
   </div>
-  <div style="font-size:13px;color:#555">最大10人まで。IDが空・不正な行はCSSに入りません。「表示名」は下の設定で、StreamKitに出るDiscord名の代わりに画面に出す名前です。</div>
+  <div style="font-size:13px;color:#555">最大10人まで（「メンバーの位置を固定する」がオンのときは上から8人まで）。▲▼で順番を入れ替えられます（位置を固定するときは、この順番が左からの場所の順番です）。IDが空・不正な行はCSSに入りません。「表示名」は下の設定で、StreamKitに出るDiscord名の代わりに画面に出す名前です。</div>
 </section>
 
 <section>
@@ -74,6 +74,13 @@
         <label><input type="radio" name="layout" value="spread"> 横幅いっぱいに等間隔</label>
       </div>
       <div class="sub">OBSのブラウザソースの幅全体に対して、キャラをどこに並べるかです。「横幅いっぱいに等間隔」は、両端の余白とキャラの間の余白がすべて同じになります。</div>
+    </div>
+    <div class="wide">
+      <label><input type="checkbox" id="fixedSlots"> メンバーの位置を固定する</label>
+      <div class="sub">オンにすると、上の「1. メンバー」に登録した人（<b>上から最大8人</b>。PICO PARKの最大人数）に、<b>登録した順番どおりに左から場所が決まります</b>。誰かがボイスチャンネルから抜けても、その人の場所はそのまま残り、ほかの人は動きません。順番は「1. メンバー」の ▲▼ で並べ替えられます。配置（左詰め・右詰め・中央から等間隔・横幅いっぱいに等間隔）とキャラクター間のスペースは、この固定の人数ぶんの場所に対して使われます。<br>
+        抜けている人の場所には「不在」の表示が出ます：アイコンありのときは、メンバーごとに保存したアイコン（未保存なら無地の暗いカード）を暗くしたカード、アイコンなしのときはキャラは出ません。名前は暗く表示されます（<b>表示名を必ず入れてください</b>。抜けている間はDiscordの名前が分からないので、入力した表示名が使われます）。戻ってくると、キャラが下からぴょこっと出てきます。<br>
+        ※配信を始めたときにまだボイスチャンネルに入っていない人も「不在」で表示されます。<br>
+        ※位置を固定するときは、登録していない人（と9人目より後の人）は表示されません（場所が決まっていないため）。</div>
     </div>
     <div class="wide" id="gapBox">
       <label>キャラクター間のスペース：
@@ -124,6 +131,7 @@
     </div>
     <div>
       <label><input type="checkbox" id="hideUnregistered"> 登録していない人は非表示にする</label>
+      <div class="sub" id="hideUnregisteredNote" hidden>「メンバーの位置を固定する」がオンのときは、登録していない人は常に非表示です。</div>
     </div>
     <div>
       <label>沈む量：<span id="sinkVal"></span>

@@ -15,7 +15,7 @@
   body { background: #fff; font-family: "Noto Sans CJK JP","Yu Gothic","Meiryo",sans-serif; }
   body.green { background: #4a9a6a; }
   body.checker { background: #ccc conic-gradient(#eee 25%, #bbb 0 50%, #eee 0 75%, #bbb 0) 0 0 / 24px 24px; }
-  #stage { position: fixed; inset: 0; }
+  #root { position: fixed; inset: 0; }
   #panel { position: fixed; top: 8px; right: 8px; z-index: 1000; font-size: 13px; color: #222; }
   #panel > button { padding: 6px 10px; border: 2px solid #222; background: #fff; border-radius: 6px; cursor: pointer; font-weight: 700; }
   #panelBody { display: none; width: min(560px, 90vw); margin-top: 6px; padding: 10px; background: #fff; border: 2px solid #222; border-radius: 8px; box-shadow: 0 4px 16px #0004; }
@@ -29,7 +29,8 @@
 </head>
 <body>
 <div id="hint">キャラをクリックで「話している／黙っている」を切り替え</div>
-<div id="stage"><ul class="Voice_voiceStates__x" id="list"></ul></div>
+<!-- StreamKit と同じ構造：body > div#root > div.Voice_voiceContainer > ul.Voice_voiceStates > li -->
+<div id="root"><div class="Voice_voiceContainer__x voice_container"><ul class="Voice_voiceStates__x voice_states" id="list"></ul></div></div>
 
 <div id="panel">
   <button type="button" id="toggle">⚙ 設定・CSSを貼って試す</button>
@@ -39,6 +40,7 @@
       <button type="button" data-bg="green">緑</button>
       <button type="button" data-bg="checker">市松</button>
     </div>
+    <div class="row" id="presence">ボイスチャンネルに いる／抜けた：</div>
     <div>ジェネレーターの設定（このブラウザに保存した内容）から作ったCSSを表示中です。別のCSSを試すときは、貼り付けて「適用」を押してください（CSS内の ID・名前を読み取ってテスト用の参加者を作ります）。</div>
     <textarea id="cssBox" spellcheck="false"></textarea>
     <div class="row">
@@ -67,6 +69,11 @@
   var speakSet = (params.get("speak") || "").split(",").filter(Boolean).map(Number);
   var customCss = params.get("css") || ""; // ?css=<URLエンコードしたCSS> でも適用できる
   var firstRender = true;
+  // ?absent=2,4 … 2番目・4番目の人はボイスチャンネルにいない（li を作らない）状態で始める
+  var absentSet = {};
+  (params.get("absent") || "").split(",").filter(Boolean).forEach(function (n) { absentSet["#" + n] = 1; });
+  var reverseOrder = params.get("order") === "reverse";  // StreamKit は名前順に並べるので、登録順と違う並びも試せるように
+  var lastRows = [];
 
   var COLORS = ["#ffc878", "#78c8ff", "#a0e68c", "#f096c8", "#d0b0ff", "#c8c8c8"];
   function avatar(id, i) {
@@ -80,21 +87,58 @@
     var prevSpeaking = {};
     list.querySelectorAll("img").forEach(function (im) { if (im.classList.contains("Voice_avatarSpeaking__x")) prevSpeaking[im.dataset.id] = 1; });
     list.innerHTML = "";
-    var rows = members.map(function (m) { return { name: m.name, id: m.id, label: "" }; });
-    rows.push({ name: "", id: "999999999999999999", label: "未登録さん" }); // 未登録ユーザーの見え方確認用
-    rows.forEach(function (m, i) {
+    var rows = members.map(function (m, i) { return { name: m.name, id: m.id, label: "", n: i + 1 }; });
+    rows.push({ name: "", id: "999999999999999999", label: "未登録さん", n: rows.length + 1 }); // 未登録ユーザーの見え方確認用
+    lastRows = rows;
+    renderPresence();
+    var order = rows.slice(); if (reverseOrder) order.reverse();
+    order.forEach(function (m) {
+      var i = m.n - 1;
+      if (absentSet["#" + m.n]) return;
       var li = document.createElement("li"); li.className = "Voice_voiceState__x";
       var img = document.createElement("img"); img.className = "Voice_avatar__x"; img.src = avatar(m.id, i); img.dataset.id = m.id;
       var u = document.createElement("div"); u.className = "Voice_user__x";
       var n = document.createElement("span"); n.className = "Voice_name__x";
       n.textContent = m.label || ("元の表示名" + (i + 1));  // StreamKitが出すDiscord上の名前のつもり
       u.appendChild(n); li.appendChild(img); li.appendChild(u); list.appendChild(li);
+      li.dataset.n = m.n;
       li.addEventListener("click", function () { img.classList.toggle("Voice_avatarSpeaking__x"); });
       var on = prevSpeaking[m.id] || (firstRender && speakSet.indexOf(i + 1) >= 0);
       if (on) img.classList.add("Voice_avatarSpeaking__x");
     });
     firstRender = false;
   }
+  // ボイスチャンネルから抜ける／戻る（li を消す／作る）
+  function setPresent(n, on) {
+    if (on) delete absentSet["#" + n]; else absentSet["#" + n] = 1;
+    var row = lastRows.filter(function (r) { return r.n === n; })[0];
+    if (!row) return;
+    if (!on) { var el = list.querySelector('li[data-n="' + n + '"]'); if (el) el.remove(); renderPresence(); return; }
+    if (list.querySelector('li[data-n="' + n + '"]')) return;
+    var i = n - 1;
+    var li = document.createElement("li"); li.className = "Voice_voiceState__x"; li.dataset.n = n;
+    var img = document.createElement("img"); img.className = "Voice_avatar__x"; img.src = avatar(row.id, i); img.dataset.id = row.id;
+    var u = document.createElement("div"); u.className = "Voice_user__x";
+    var sp = document.createElement("span"); sp.className = "Voice_name__x"; sp.textContent = row.label || ("元の表示名" + n);
+    u.appendChild(sp); li.appendChild(img); li.appendChild(u);
+    li.addEventListener("click", function () { img.classList.toggle("Voice_avatarSpeaking__x"); });
+    // StreamKit と同じく、末尾ではなく並び順の位置に差し込む（ここでは単純に末尾）
+    list.appendChild(li);
+    renderPresence();
+  }
+  function renderPresence() {
+    var box = document.getElementById("presence");
+    box.querySelectorAll("button").forEach(function (b) { b.remove(); });
+    lastRows.forEach(function (r) {
+      var b = document.createElement("button"); b.type = "button";
+      var on = !absentSet["#" + r.n];
+      b.textContent = (on ? "● " : "○ ") + (r.name || r.label || ("#" + r.n));
+      b.title = on ? "クリックで抜ける" : "クリックで戻る";
+      b.onclick = function () { setPresent(r.n, !on); };
+      box.appendChild(b);
+    });
+  }
+  window.picoTest = { setPresent: setPresent };
 
   function renderFromConfig() {
     var cfg = P.loadConfig();
