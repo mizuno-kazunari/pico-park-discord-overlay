@@ -27,10 +27,11 @@
   function renderSize() {
     var m = P.metrics(cfg);
     var n = Math.max(2, cfg.members.length);
-    var need = m.pitch * n, h = recommendedHeight(m);
-    var maxN = Math.floor(P.DESIGN_W / m.pitch);
+    var gapPx = cfg.layout === "spread" ? 0 : Math.min(P.MAX_GAP, Math.max(P.MIN_GAP, Math.round(Number(cfg.gap) || 0)));
+    var need = m.pitch * n + gapPx * (n - 1), h = recommendedHeight(m);
+    var maxN = Math.floor((P.DESIGN_W + gapPx) / (m.pitch + gapPx));
     $("size").innerHTML = "OBSのブラウザソースの<b>推奨サイズ</b>：幅 <b>" + P.DESIGN_W + "</b> px／高さ <b>" + h +
-      "</b> px" + (cfg.showIcon === true ? "（アイコンあり：アイコンのカード " + m.card + "px ＋ 立ち絵 " + m.spriteH + "px ＋ 跳ね・ぴょこっの余裕）" : "") + "　（1人分の幅 " + m.pitch + "px × 登録 " + n + "人 ＝ 横に必要な幅 " + need + "px。幅 " + P.DESIGN_W + "px なら最大 " + maxN +
+      "</b> px" + (cfg.showIcon === true ? "（アイコンあり：アイコンのカード " + m.card + "px ＋ 立ち絵 " + m.spriteH + "px ＋ 跳ね・ぴょこっの余裕）" : "") + "　（1人分の幅 " + m.pitch + "px" + (gapPx ? " ＋ 間のスペース " + gapPx + "px" : "") + " × 登録 " + n + "人 ＝ 横に必要な幅 " + need + "px。幅 " + P.DESIGN_W + "px なら最大 " + maxN +
       "人まで並びます）<br>※配置（左詰め・右詰め・中央から等間隔・横幅いっぱいに等間隔）は、このブラウザソースの幅全体を基準に決まります。";
   }
 
@@ -146,10 +147,12 @@
     cfg = P.defaultConfig(); bindOptions(); buildRows(); persist();
   };
 
+  var optionSyncs = [];
   function bindOptions() {
+    optionSyncs = [];
     [["turn"], ["showName"], ["replaceName"], ["hideUnregistered"], ["showIcon"]].forEach(function (k) {
       var el = $(k[0]); el.checked = !!cfg[k[0]];
-      el.onchange = function () { cfg[k[0]] = el.checked; persist(); };
+      el.onchange = function () { cfg[k[0]] = el.checked; optionSyncs.forEach(function (f) { f(); }); persist(); };
     });
     [["sinkRatio", "sinkVal", function (v) { return Math.round(v * 100) + "%"; }],
      ["dark", "darkVal", function (v) { return Math.round(v * 100) + "%"; }],
@@ -160,8 +163,66 @@
     // 配置
     Array.prototype.forEach.call(document.querySelectorAll('input[name="layout"]'), function (r) {
       r.checked = r.value === cfg.layout;
-      r.onchange = function () { if (r.checked) { cfg.layout = r.value; persist(); } };
+      r.onchange = function () { if (r.checked) { cfg.layout = r.value; syncGap(); persist(); } };
     });
+    // キャラクター間のスペース
+    var gapR = $("gap"), gapN = $("gapNum");
+    function syncGap() {
+      var spread = cfg.layout === "spread";
+      gapR.value = cfg.gap; gapN.value = cfg.gap;
+      gapR.disabled = spread; gapN.disabled = spread;
+      $("gapBox").classList.toggle("disabled", spread);
+      $("gapSpreadNote").hidden = !spread;
+    }
+    function setGap(v) {
+      v = Math.round(Number(v));
+      if (!isFinite(v)) v = 0;
+      cfg.gap = Math.min(P.MAX_GAP, Math.max(P.MIN_GAP, v));
+      syncGap(); persist();
+    }
+    gapR.oninput = function () { setGap(gapR.value); };
+    gapN.onchange = function () { setGap(gapN.value); };
+    syncGap();
+
+    // 縁（ふち）
+    [["cardBorder", "cardBorderRadios", "cardBorderColor", "cardBorderWidth", "cardBorderBox"],
+     ["nameOutline", "nameOutlineRadios", "nameOutlineColor", "nameOutlineWidth", null]].forEach(function (k) {
+      var modeKey = k[0], box = $(k[1]), col = $(k[2]), wid = $(k[3]), row = k[4] ? $(k[4]) : null;
+      if (!box.querySelector("input")) {
+        P.OUTLINE_MODES.forEach(function (o) {
+          var lab = document.createElement("label");
+          var inp = document.createElement("input");
+          inp.type = "radio"; inp.name = modeKey; inp.value = o.id;
+          lab.appendChild(inp); lab.appendChild(document.createTextNode(" " + o.label));
+          box.appendChild(lab);
+        });
+      }
+      function sync() {
+        Array.prototype.forEach.call(box.querySelectorAll("input"), function (r) { r.checked = r.value === cfg[modeKey]; });
+        col.value = cfg[modeKey + "Color"];
+        col.disabled = cfg[modeKey] !== "custom";
+        wid.value = cfg[modeKey + "Width"] === null || cfg[modeKey + "Width"] === undefined ? "" : cfg[modeKey + "Width"];
+        wid.disabled = cfg[modeKey] === "none";
+        if (row) {
+          var off = cfg.showIcon !== true;
+          row.classList.toggle("disabled", off);
+          Array.prototype.forEach.call(row.querySelectorAll("input"), function (e) { e.disabled = off || (e === col && cfg[modeKey] !== "custom") || (e === wid && cfg[modeKey] === "none"); });
+        }
+      }
+      Array.prototype.forEach.call(box.querySelectorAll("input"), function (r) {
+        r.onchange = function () { if (r.checked) { cfg[modeKey] = r.value; sync(); persist(); } };
+      });
+      col.oninput = function () { cfg[modeKey + "Color"] = col.value; persist(); };
+      wid.oninput = function () {
+        var v = wid.value.trim();
+        if (v === "") { cfg[modeKey + "Width"] = null; }
+        else { var n = Number(v); if (isFinite(n)) cfg[modeKey + "Width"] = Math.min(P.MAX_OUTLINE_W, Math.max(0, n)); }
+        persist();
+      };
+      sync();
+      optionSyncs.push(sync);
+    });
+
     // フォント
     var fsel = $("font"), fbox = $("fontCustomBox"), ftxt = $("fontCustom");
     if (!fsel.options.length) {

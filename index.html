@@ -75,6 +75,29 @@
       </div>
       <div class="sub">OBSのブラウザソースの幅全体に対して、キャラをどこに並べるかです。「横幅いっぱいに等間隔」は、両端の余白とキャラの間の余白がすべて同じになります。</div>
     </div>
+    <div class="wide" id="gapBox">
+      <label>キャラクター間のスペース：
+        <input type="range" id="gap" min="0" max="200" step="1">
+        <input type="number" id="gapNum" min="0" max="200" step="1" style="width:5em"> px</label>
+      <div class="sub">となり合うキャラクター（アイコンありのときはアイコンのカード）の間のすき間です（0〜200px、初期値 0＝今までどおり）。左詰め・右詰め・中央から等間隔で使えます。</div>
+      <div class="sub" id="gapSpreadNote" hidden>※「横幅いっぱいに等間隔」では、間隔はブラウザソースの幅に合わせて自動で決まるので、この設定は使われません。</div>
+    </div>
+    <div class="wide">
+      <b>縁（ふち）</b>
+      <div class="outlineRow" id="cardBorderBox">
+        <span class="lbl">アイコンのカードの縁：</span>
+        <span class="radios" id="cardBorderRadios"></span>
+        <input type="color" id="cardBorderColor" value="#ff8800" title="色指定">
+        <label class="wlab">太さ：<input type="number" id="cardBorderWidth" min="0" max="20" step="0.5" placeholder="標準" style="width:5em"> px</label>
+      </div>
+      <div class="outlineRow">
+        <span class="lbl">名前の縁取り：</span>
+        <span class="radios" id="nameOutlineRadios"></span>
+        <input type="color" id="nameOutlineColor" value="#ff8800" title="色指定">
+        <label class="wlab">太さ：<input type="number" id="nameOutlineWidth" min="0" max="20" step="0.5" placeholder="標準" style="width:5em"> px</label>
+      </div>
+      <div class="sub">それぞれ「なし」「白」「黒」「色指定」から選べます（初期値はどちらも黒＝今までどおり）。色指定のときは右の色ボタンで色を選びます。太さは空欄なら標準（カードの縁 4px、名前の縁取り アイコンなし 5px／アイコンあり 6px。「全体の大きさ」に合わせて変わります）です。アイコンのカードの縁は、アイコンを表示しているときだけ見えます。</div>
+    </div>
     <div class="wide">
       <label>名前のフォント：
         <select id="font"></select></label>

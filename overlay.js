@@ -64,6 +64,32 @@
   // 大きさ：1人ぶんの枠（スロット）の幅。既定 180px（1920px 幅なら 10人ぶん並ぶ）
   var BASE_SLOT = 180, MIN_SLOT = 90, MAX_SLOT = 300;
   var BASE_SPRITE_W = 156;   // スロット 180px のときの立ち絵の幅（残りはすき間）
+  // ---- 縁（ふち）の色 ----------------------------------------------------------
+  var OUTLINE_MODES = [
+    { id: "none",   label: "なし" },
+    { id: "white",  label: "白" },
+    { id: "black",  label: "黒" },
+    { id: "custom", label: "色指定" }
+  ];
+  var MAX_OUTLINE_W = 20;   // 縁の太さ（px、大きさ 1.00倍のとき）の上限
+  function cleanColor(v) {
+    var t = String(v == null ? "" : v).trim();
+    return /^#[0-9a-fA-F]{6}$/.test(t) ? t.toLowerCase() : "";
+  }
+  function cleanWidth(v) {
+    if (v === null || v === undefined || v === "") return null;
+    var n = Number(v);
+    return isFinite(n) ? Math.round(Math.min(MAX_OUTLINE_W, Math.max(0, n)) * 10) / 10 : null;
+  }
+  // mode: none/white/black/custom → CSS の色（none は null）
+  function outlineColor(mode, custom) {
+    if (mode === "none") return null;
+    if (mode === "white") return "#fff";
+    if (mode === "custom") return cleanColor(custom) || "#000";
+    return "#000";
+  }
+
+  var MIN_GAP = 0, MAX_GAP = 200;   // キャラクター間のスペース（px）
   var DESIGN_W = 1920;       // OBS ブラウザソースの基準の幅
 
   var CARD_MAX_SINK = 0.32;  // アイコンあり：黙っているときの沈む量の上限（頭＝立ち絵の上から約67%が、カードの上に必ず出るように）
@@ -106,7 +132,15 @@
       showIcon: false,          // Discordアイコンを表示する
       layout: "left",           // 配置：left / right / center / spread
       font: "default",          // 名前のフォント（FONTS の id、または custom）
-      fontCustom: ""            // 自分で入力するフォント名（PCにインストールされているフォント）
+      fontCustom: "",           // 自分で入力するフォント名（PCにインストールされているフォント）
+      gap: 0,                   // キャラクター間のスペース（px）。左詰め・右詰め・中央から等間隔で使う（横幅いっぱいに等間隔は自動）
+      // 縁（ふち）：none なし / white 白 / black 黒（今までどおり） / custom 色指定
+      cardBorder: "black",      // アイコンのカードの縁
+      cardBorderColor: "#ff8800",
+      cardBorderWidth: null,    // null = 標準（4px × 大きさ）
+      nameOutline: "black",     // 名前の縁取り
+      nameOutlineColor: "#ff8800",
+      nameOutlineWidth: null    // null = 標準（アイコンなし 5px / アイコンあり 6px × 大きさ）
     };
   }
 
@@ -131,6 +165,14 @@
       if (LAYOUTS.every(function (l) { return l.id !== out.layout; })) out.layout = d.layout;
       if (out.font !== "custom" && FONTS.every(function (f) { return f.id !== out.font; })) out.font = d.font;
       out.fontCustom = String(out.fontCustom || "");
+      out.gap = Math.round(num(out.gap, MIN_GAP, MAX_GAP, 0));
+      ["cardBorder", "nameOutline"].forEach(function (k) {
+        if (!OUTLINE_MODES.some(function (o) { return o.id === out[k]; })) out[k] = d[k];
+      });
+      out.cardBorderColor = cleanColor(out.cardBorderColor) || d.cardBorderColor;
+      out.nameOutlineColor = cleanColor(out.nameOutlineColor) || d.nameOutlineColor;
+      out.cardBorderWidth = cleanWidth(out.cardBorderWidth);
+      out.nameOutlineWidth = cleanWidth(out.nameOutlineWidth);   // 以前の保存内容には無いので 0（今までどおり）
       if (!Array.isArray(out.members) || !out.members.length) out.members = d.members;
       out.members = out.members.slice(0, MAX_MEMBERS).map(function (m) {
         var sp = String(m.sprite || "none");
@@ -218,7 +260,10 @@
       L.push(global.PICO_FONT_FACES[font.google]);
     }
     L.push('[class*="Voice_voiceStates__"] {');
-    L.push("  display: flex !important; flex-direction: row !important; gap: 0 !important; align-items: flex-end;");
+    // キャラクター間のスペース：横幅いっぱいに等間隔（space-evenly）は間隔が自動で決まるので使わない
+    var gapPx = layout.id === "spread" ? 0 : Math.round(num(cfg.gap, MIN_GAP, MAX_GAP, 0));
+    L.push("  display: flex !important; flex-direction: row !important; gap: " + (gapPx ? gapPx + "px" : "0") + " !important; align-items: flex-end;" +
+      (gapPx ? "   /* キャラクター間のスペース */" : ""));
     L.push("  justify-content: " + layout.justify + " !important;   /* 配置：" + layout.label + " */");
     L.push("  list-style: none; margin: 0 !important; padding: 0 !important; height: 100vh; box-sizing: border-box;");
     L.push("}");
@@ -254,7 +299,13 @@
       L.push("  position: absolute !important; z-index: 5;");
       L.push("  left: 0 !important; right: auto !important; bottom: 0 !important; translate: none;");
       L.push("  width: " + m.card + "px !important; height: " + m.card + "px !important; box-sizing: border-box !important;");
-      L.push("  border: " + m.cardStroke + "px solid #000 !important; border-radius: " + m.cardRadius + "px " + m.cardRadius + "px 0 0 !important;");
+      var cardCol = outlineColor(cfg.cardBorder, cfg.cardBorderColor);
+      var cardW = cfg.cardBorderWidth === null || cfg.cardBorderWidth === undefined ? m.cardStroke : Math.round(cfg.cardBorderWidth * m.s * 10) / 10;
+      if (cardCol === null || cardW <= 0) {
+        L.push("  border: 0 !important; border-radius: " + m.cardRadius + "px " + m.cardRadius + "px 0 0 !important;");
+      } else {
+        L.push("  border: " + cardW + "px solid " + cardCol + " !important; border-radius: " + m.cardRadius + "px " + m.cardRadius + "px 0 0 !important;");
+      }
       L.push("  margin: 0 !important; padding: 0 !important;");
       L.push("  object-fit: cover !important; object-position: center !important;");
       L.push("  background: #fff !important; box-shadow: none !important;");
@@ -313,7 +364,13 @@
       L.push('[class*="Voice_voiceState__"] [class*="Voice_name__"] {');
       L.push("  background: none !important; padding: 0 !important; margin: 0 !important; border-radius: 0 !important;");
       L.push('  color: #fff !important; font: ' + (font.weight || 900) + ' ' + (showIcon ? m.cardNameFont : m.nameFont) + 'px/1 ' + font.stack + ' !important;');
-      L.push("  -webkit-text-stroke: " + (showIcon ? m.cardNameStroke : m.nameStroke) + "px #000; paint-order: stroke fill; letter-spacing: 1px; white-space: nowrap;");
+      var nameCol = outlineColor(cfg.nameOutline, cfg.nameOutlineColor);
+      var nameW = cfg.nameOutlineWidth === null || cfg.nameOutlineWidth === undefined ? (showIcon ? m.cardNameStroke : m.nameStroke) : Math.round(cfg.nameOutlineWidth * m.s * 10) / 10;
+      if (nameCol === null || nameW <= 0) {
+        L.push("  -webkit-text-stroke: 0; paint-order: stroke fill; letter-spacing: 1px; white-space: nowrap;");
+      } else {
+        L.push("  -webkit-text-stroke: " + nameW + "px " + nameCol + "; paint-order: stroke fill; letter-spacing: 1px; white-space: nowrap;");
+      }
       L.push("}");
     }
 
@@ -391,6 +448,8 @@
     defaultConfig: defaultConfig, loadConfig: loadConfig, saveConfig: saveConfig,
     cleanId: cleanId, validId: validId, cleanUrl: cleanUrl,
     metrics: metrics, activeMembers: activeMembers,
+    MIN_GAP: MIN_GAP, MAX_GAP: MAX_GAP,
+    OUTLINE_MODES: OUTLINE_MODES, MAX_OUTLINE_W: MAX_OUTLINE_W,
     generateCss: generateCss, parseMembersFromCss: parseMembersFromCss
   };
 })(window);

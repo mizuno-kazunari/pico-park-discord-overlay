@@ -52,3 +52,10 @@ summary { cursor: pointer; font-weight: 700; }
 .opts .radios { margin: 4px 0; }
 .opts .radios label { display: inline-block; margin-right: 18px; }
 h3 { font-size: 15px; margin: 14px 0 6px; }
+#gapBox.disabled { opacity: .5; }
+#gapBox input[type=number] { margin-left: 6px; }
+.outlineRow { margin: 6px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.outlineRow .lbl { font-weight: 700; }
+.outlineRow .radios { margin: 0; }
+.outlineRow input[type=color] { width: 40px; height: 28px; padding: 0; vertical-align: middle; }
+.outlineRow.disabled { opacity: .5; }
