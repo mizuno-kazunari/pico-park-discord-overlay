@@ -14,6 +14,7 @@
   html, body { margin: 0; height: 100%; }
   body { background: #fff; font-family: "Noto Sans CJK JP","Yu Gothic","Meiryo",sans-serif; }
   body.green { background: #4a9a6a; }
+  body.clear { background: transparent; }
   body.checker { background: #ccc conic-gradient(#eee 25%, #bbb 0 50%, #eee 0 75%, #bbb 0) 0 0 / 24px 24px; }
   #root { position: fixed; inset: 0; }
   #panel { position: fixed; top: 8px; right: 8px; z-index: 1000; font-size: 13px; color: #222; }
@@ -60,7 +61,7 @@
   var P = window.PicoOverlay;
   var params = new URLSearchParams(location.search);
   if (params.has("embed")) document.body.classList.add("embed");
-  function setBg(b) { document.body.classList.remove("green", "checker"); if (b) document.body.classList.add(b); }
+  function setBg(b) { document.body.classList.remove("green", "checker", "clear"); if (b) document.body.classList.add(b); }
   setBg(params.get("bg") || "");
 
   var list = document.getElementById("list");

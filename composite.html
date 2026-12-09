@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>配信レイアウトの全体プレビュー（1920×1080）</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; background: #222; overflow: hidden; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #777; transform-origin: 0 0; }
+  #stage > * { position: absolute; border: 0; background: transparent; }
+  #game { background: #8a8a8a; }
+  #game.checker { background: #ccc conic-gradient(#eee 25%, #bbb 0 50%, #eee 0 75%, #bbb 0) 0 0 / 48px 48px; }
+  #game span { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); font: 700 40px/1.4 sans-serif; color: #555; text-align: center; }
+  #avatar { border: 3px dashed #e8467c; background: #e8467c22; color: #e8467c; font: 700 22px/1.4 sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; }
+  body.noguide #avatar { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="layout-common.js"></script>
+<script>
+(function () {
+  var L = window.PicoLayout, q = new URLSearchParams(location.search);
+  var cfg = L.load(), stage = document.getElementById("stage");
+  var base = location.href.replace(/[^\/]*(\?.*)?(#.*)?$/, "");
+  // ゲームキャプチャの代わり（透明の窓の後ろ）
+  var g = L.GAME, game = document.createElement("div"); game.id = "game";
+  if (q.get("game") === "checker") game.className = "checker";
+  Object.assign(game.style, { left: g.x + "px", top: g.y + "px", width: g.w + "px", height: g.h + "px" });
+  game.innerHTML = "<span>GAME CAPTURE<br>" + g.w + "×" + g.h + "（16:9）</span>";
+  stage.appendChild(game);
+  function frame(src, r) {
+    var f = document.createElement("iframe"); f.src = src; f.setAttribute("allowtransparency", "true");
+    Object.assign(f.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" }); stage.appendChild(f); return f;
+  }
+  // OBSと同じ重なり順：ゲーム → フレーム → 各パーツ → 話者オーバーレイ
+  L.PARTS.forEach(function (p) { frame(L.partUrl(base, p.id, cfg), p); });
+  var sp = L.SLOTS.filter(function (s) { return s.id === "speaker"; })[0];
+  frame(base + "test.html?embed=1&bg=clear&speak=" + (q.get("speak") || "2"), sp);
+  var av = L.SLOTS.filter(function (s) { return s.id === "avatar"; })[0], d = document.createElement("div");
+  d.id = "avatar"; d.innerHTML = "VTube Studio<br>アバター用スペース"; Object.assign(d.style, { left: av.x + "px", top: av.y + "px", width: av.w + "px", height: av.h + "px" });
+  if (q.get("guide") === "1") stage.appendChild(d);
+  // 画面に合わせて縮小（?fit=1）
+  if (q.get("fit") === "1") {
+    var k = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = "scale(" + k + ")";
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SONIC PICO PARK 配信レイアウト ジェネレーター</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<style>
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .fields label { display: block; font-weight: 700; font-size: 13px; }
+  .fields input[type=text], .fields select, .fields textarea { width: 100%; padding: 7px 8px; border: 2px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
+  .fields textarea { min-height: 96px; }
+  .fields .wide { grid-column: 1 / -1; }
+  table.parts { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.parts th, table.parts td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+  table.parts th { background: #f1ecff; }
+  table.parts .url { width: 100%; font: 11px/1.4 monospace; padding: 4px; border: 1px solid #aaa; border-radius: 4px; }
+  table.parts .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .prevWrap { position: relative; width: 100%; border: 3px solid var(--line); border-radius: 8px; overflow: hidden; background: #222; }
+  .prevWrap iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SONIC PICO PARK 配信レイアウト ジェネレーター</h1>
+  <p>1920×1080 のOBS配信画面を、パーツごとのブラウザソースで作ります。ファンメイドの非公式ツールです。<a href="./" style="color:#ffd">← Discord話者オーバーレイのジェネレーター</a></p>
+</header>
+<main>
+<section>
+  <h2>1. 文字を入力</h2>
+  <div class="fields">
+    <div><label>タイトルバッジ<input type="text" id="title" maxlength="40"></label></div>
+    <div><label>ハッシュタグ<input type="text" id="hashtag" maxlength="30"></label></div>
+    <div><label>ネームプレートの名前<input type="text" id="player" maxlength="20"></label></div>
+    <div><label>ネームプレートのアイコン<select id="icon"></select></label></div>
+    <div><label>メモ枠の見出し<input type="text" id="memoHead" maxlength="20"></label></div>
+    <div><label>メモの文字の大きさ：<span id="memoSizeVal"></span><input type="range" id="memoSize" min="14" max="40" step="1"></label></div>
+    <div class="wide"><label>メモ枠の本文（改行できます）<textarea id="memo" maxlength="600"></textarea></label></div>
+    <div><label>フォント<select id="font"></select></label></div>
+    <div><label><input type="checkbox" id="h12"> 時計を12時間表示にする</label><label><input type="checkbox" id="sec"> 時計に秒を出す</label><label><input type="checkbox" id="base"> フレームにクリーム色の下地を付ける</label></div>
+  </div>
+  <p class="sub" style="font-size:13px;color:#555">入力すると自動で保存され（このブラウザ）、下の各パーツのURLに反映されます。OBSのブラウザソースにはURLを貼るだけです（文字などはURLに入っています）。フォントはPCにインストールしたフォントを使う種類（パンダベーカリー）も選べます。色・角丸・縁の太さなどの共通デザインは <code>layout-common.css</code> に集まっています。</p>
+</section>
+
+<section>
+  <h2>2. OBSに追加するブラウザソース</h2>
+  <p style="font-size:13px">OBSのキャンバスを <b>1920×1080</b> にして、「ブラウザ」ソースを追加し、下の URL・幅・高さを入力、ソースを右クリック→「変換」→「位置」で X・Y を入れます（「カスタムCSS」は空にしてください）。<b>重なり順は下から</b>：ゲームキャプチャ → フレーム → タイトル・ハッシュタグ・時計・メモ → 下のバー → Discord話者オーバーレイ → VTube Studio。</p>
+  <table class="parts" id="partsTable">
+    <thead><tr><th>パーツ</th><th>X</th><th>Y</th><th>幅</th><th>高さ</th><th>ブラウザソースのURL</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<section>
+  <h2>3. 場所だけ決めておくもの（ここには何も作りません）</h2>
+  <table class="parts" id="slotsTable">
+    <thead><tr><th>場所</th><th>X</th><th>Y</th><th>幅</th><th>高さ</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <h3>Discord話者オーバーレイ（下のバーの中に置く）</h3>
+  <ol style="font-size:13px">
+    <li><a href="./">話者オーバーレイのジェネレーター</a>で作ったCSSを、いつもどおりStreamKitのブラウザソース（URLは StreamKit のもの）の「カスタムCSS」に貼ります。生成されるCSSは今までと同じです。</li>
+    <li>そのブラウザソースを、上の表の<b>「Discord話者オーバーレイ」の位置と大きさ</b>（X・Y・幅・高さ）にします。バーの白い部分（ネームプレートの右）にちょうど収まります。</li>
+    <li>ジェネレーターの設定は、<b>「全体の大きさ」を 0.50倍（1人 90px）</b>、<b>アイコンは表示しない</b>にしてください。立ち絵の高さが約90pxで、高さ100pxの白い部分に収まります（0.50倍が設定できる最小です）。登録8人なら横幅 720px、配置は「左詰め」または「中央から等間隔」がおすすめです。名前の文字は小さく（約13px）なります。</li>
+    <li>アイコンありにしたときは、カードの分だけ高くなるのでバーには収まりません。</li>
+  </ol>
+  <h3>ゲーム画面（透明の窓）</h3>
+  <p style="font-size:13px">ゲームキャプチャは <b>1536×864（16:9）</b> を、上の表の位置に置いてください。フレームの下地はこの窓の部分だけ透明に抜いてあり、窓の周りに青い細い縁があります。バーやバッジはゲーム画面に<b>重なりません</b>（窓の外側に収めています）。</p>
+</section>
+
+<section>
+  <h2>全体プレビュー（1920×1080）</h2>
+  <div class="prevWrap" id="prevWrap"><iframe id="prev" title="プレビュー"></iframe></div>
+  <p style="font-size:13px;color:#555">灰色の四角がゲームキャプチャの場所です。バーの中のキャラは、話者オーバーレイのジェネレーターの設定（このブラウザに保存した内容）で表示されます。</p>
+</section>
+</main>
+<script src="font-faces.js"></script>
+<script src="sprite-data.js"></script>
+<script src="overlay.js"></script>
+<script src="layout-common.js"></script>
+<script src="layout-app.js"></script>
+</body>
+</html>

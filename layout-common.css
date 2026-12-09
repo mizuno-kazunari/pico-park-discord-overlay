@@ -1,0 +1,27 @@
+/* SONIC PICO PARK 配信レイアウト：共通のデザイン（色・角丸・縁の太さ・フォント・チェッカー）
+   part.html の各パーツと layout.html（ジェネレーター）が同じこのCSSを使うので、見た目がそろいます。 */
+:root {
+  --blue: #1a56c4;          /* メインの青（フレーム・バッジ・縁） */
+  --blue-deep: #123f94;     /* 少し濃い青（影・チェッカー） */
+  --blue-light: #8fb8f0;    /* 細い内側のライン */
+  --cream: #fbf6e9;         /* ベースのクリーム色 */
+  --white: #ffffff;
+  --ink: #1a56c4;           /* 白地の上の文字色 */
+  --ring: 16px;             /* フレームの太さ */
+  --ring-radius: 36px;      /* フレームの外側の角丸 */
+  --line: 4px;              /* バッジ・ピルなどの縁の太さ */
+  --line-thick: 6px;        /* 下のバー・メモ枠の縁の太さ */
+  --radius: 14px;           /* パーツの角丸 */
+  --cell: 8px;              /* チェッカーの1マス */
+  --font: "M PLUS Rounded 1c","Noto Sans CJK JP","Yu Gothic","Meiryo",sans-serif;
+  --font-weight: 800;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; overflow: hidden; }
+body { font-family: var(--font); font-weight: var(--font-weight); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+/* 青と白のチェッカー（ピクセルのフラッグ）。--cell でマスの大きさ、--c1/--c2 で色 */
+.chk {
+  --c1: var(--blue); --c2: var(--white);
+  background: conic-gradient(var(--c1) 25%, var(--c2) 0 50%, var(--c1) 0 75%, var(--c2) 0) 0 0 / calc(var(--cell) * 2) calc(var(--cell) * 2);
+}

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SONIC PICO PARK 配信レイアウトのパーツ</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="layout-common.css">
+<style>
+  #part { position: relative; overflow: hidden; }
+  #part > * { position: absolute; }
+  /* ---- フレーム ---- */
+  .f-base { inset: 0; border-radius: var(--ring-radius); background-repeat: no-repeat; }
+  .f-gameline { border: var(--line) solid var(--blue); border-radius: 8px; }
+  .f-ring { inset: 0; border: var(--ring) solid var(--blue); border-radius: var(--ring-radius); }
+  .f-inner { inset: var(--ring); border: 2px solid var(--blue-light); border-radius: calc(var(--ring-radius) - var(--ring)); }
+  .f-chk { height: calc(var(--cell) * 2); width: calc(var(--cell) * 8); --c1: var(--blue); --c2: var(--white); }
+  .f-chk.v { width: calc(var(--cell) * 2); height: calc(var(--cell) * 8); }
+  /* ---- タイトルバッジ ---- */
+  .t-wrap { inset: 0; display: flex; align-items: center; }
+  .t-badge { height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 44px 0 14px; background: var(--blue);
+    border-radius: 12px 0 0 12px; clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 100%, 0 100%); flex: 0 1 auto; max-width: 620px; min-width: 0; }
+  .t-flag { flex: 0 0 auto; width: 34px; height: 34px; border: 3px solid var(--white); --cell: 7px; --c1: var(--blue); --c2: var(--white); background-color: var(--white); }
+  .t-text { color: var(--white); font-size: 32px; line-height: 1; letter-spacing: .06em; white-space: nowrap; }
+  .t-line { flex: 1 1 auto; height: 4px; background: var(--blue); margin-left: -2px; border-radius: 0 2px 2px 0; }
+  /* ---- ハッシュタグ ---- */
+  .h-pill { inset: 0; display: flex; align-items: center; justify-content: center; background: var(--white); border: var(--line) solid var(--blue);
+    border-radius: 999px; padding: 0 22px; }
+  .h-text { color: var(--ink); font-size: 28px; line-height: 1; white-space: nowrap; }
+  /* ---- 時計 ---- */
+  .c-badge { inset: 0; display: flex; align-items: stretch; background: var(--white); border: var(--line) solid var(--blue); border-radius: var(--radius); overflow: hidden; }
+  .c-icon { flex: 0 0 auto; width: 46px; background: var(--blue); display: flex; align-items: center; justify-content: center; }
+  .c-time { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--ink); font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .02em; white-space: nowrap; }
+  /* ---- 下のバー ---- */
+  .b-bar { inset: 0; background: var(--white); border-top: var(--line-thick) solid var(--blue); border-radius: 18px 18px 0 0; overflow: hidden; }
+  .b-bar > * { position: absolute; }
+  .b-plate { left: 0; top: 0; bottom: 0; width: 240px; background: var(--blue); clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
+    display: flex; align-items: center; gap: 12px; padding: 0 34px 0 22px; }
+  .b-icon { flex: 0 0 auto; height: 62px; width: auto; image-rendering: pixelated; margin-top: 8px; }
+  .b-name { color: var(--white); font-size: 28px; line-height: 1; letter-spacing: .04em; white-space: nowrap; min-width: 0; }
+  .b-chk { --c1: var(--blue); --c2: var(--white); border: 2px solid var(--blue); }
+  /* ---- メモ枠 ---- */
+  .m-head { left: 0; top: 0; height: 50px; max-width: 100%; padding: 0 40px 0 20px; display: flex; align-items: center; background: var(--blue);
+    border-radius: var(--radius) 0 0 0; clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 100%, 0 100%); }
+  .m-headtext { color: var(--white); font-size: 28px; line-height: 1; letter-spacing: .06em; white-space: nowrap; }
+  .m-body { left: 0; right: 0; top: 44px; bottom: 0; background: var(--white); border: var(--line-thick) solid var(--blue); border-radius: 0 var(--radius) var(--radius) var(--radius);
+    padding: 20px 16px 16px; color: var(--ink); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="part"></div>
+<script src="font-faces.js"></script>
+<script src="overlay.js"></script>
+<script src="layout-common.js"></script>
+<script>
+(function () {
+  var L = window.PicoLayout, cfg = L.parseParams(location.search);
+  var part = L.PARTS.filter(function (p) { return p.id === cfg.part; })[0];
+  var root = document.getElementById("part");
+  if (!part) { root.textContent = "p= にパーツ名（" + L.PARTS.map(function (p) { return p.id; }).join(" / ") + "）を指定してください"; return; }
+  root.style.width = part.w + "px"; root.style.height = part.h + "px";
+  L.applyFont(cfg.font);
+  function el(tag, cls, text, style) {
+    var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text;
+    if (style) Object.keys(style).forEach(function (k) { e.style[k] = style[k]; });
+    return e;
+  }
+  function px(n) { return n + "px"; }
+  function fitAfterFonts(fn, text, fontPx) {
+    var go = function () { try { fn(); } catch (e) {} };
+    go();
+    if (document.fonts && document.fonts.load) {
+      document.fonts.load("800 " + fontPx + "px " + getComputedStyle(document.documentElement).getPropertyValue("--font"), text).then(go, go);
+      document.fonts.ready.then(go);
+    }
+  }
+
+  var R = {
+    frame: function () {
+      var G = L.GAME, base = el("div", "f-base");
+      if (cfg.base) {
+        // クリーム色の下地。ゲーム画面の場所だけ透明に抜く（上・下・左・右の4枚）
+        var c = "linear-gradient(var(--cream), var(--cream))";
+        base.style.backgroundImage = [c, c, c, c].join(",");
+        base.style.backgroundPosition = ["0 0", "0 " + px(G.y + G.h), "0 " + px(G.y), px(G.x + G.w) + " " + px(G.y)].join(",");
+        base.style.backgroundSize = ["100% " + px(G.y), "100% " + px(L.H - G.y - G.h), px(G.x) + " " + px(G.h), px(L.W - G.x - G.w) + " " + px(G.h)].join(",");
+        root.appendChild(base);
+      }
+      var gl = el("div", "f-gameline", null, { left: px(G.x - 4), top: px(G.y - 4), width: px(G.w + 8), height: px(G.h + 8) });
+      root.appendChild(gl);
+      root.appendChild(el("div", "f-ring")); root.appendChild(el("div", "f-inner"));
+      // 四隅のチェッカー（枠の上に白と青のマス）
+      var cell = 8, along = 40, len = cell * 8, t = cell * 2;
+      [["left", "top"], ["right", "top"], ["left", "bottom"], ["right", "bottom"]].forEach(function (c) {
+        var h = el("div", "f-chk chk"), v = el("div", "f-chk v chk");
+        h.style[c[0]] = px(along); h.style[c[1]] = "0";
+        v.style[c[0]] = "0"; v.style[c[1]] = px(along);
+        root.appendChild(h); root.appendChild(v);
+      });
+    },
+    title: function () {
+      var w = el("div", "t-wrap"), b = el("div", "t-badge");
+      var text = el("span", "t-text", cfg.title);
+      b.appendChild(el("span", "t-flag chk")); b.appendChild(text);
+      w.appendChild(b); w.appendChild(el("div", "t-line")); root.appendChild(w);
+      fitAfterFonts(function () { text.style.fontSize = ""; L.fitText(text, 520, 16); }, cfg.title, 32);
+    },
+    hashtag: function () {
+      var p = el("div", "h-pill"), text = el("span", "h-text", cfg.hashtag);
+      p.appendChild(text); root.appendChild(p);
+      fitAfterFonts(function () { text.style.fontSize = ""; L.fitText(text, part.w - 2 * 22 - 8 - 2, 14); }, cfg.hashtag, 28);
+    },
+    clock: function () {
+      var b = el("div", "c-badge");
+      var ic = el("div", "c-icon");
+      ic.innerHTML = '<svg width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M14 7.5V14.5L18.5 17" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      var t = el("div", "c-time", "00:00"); b.appendChild(ic); b.appendChild(t); root.appendChild(b);
+      function pad(n) { return (n < 10 ? "0" : "") + n; }
+      function tick() {
+        var d = new Date(), h = d.getHours();
+        if (cfg.h12) h = h % 12 || 12;
+        t.textContent = (cfg.h12 ? h : pad(h)) + ":" + pad(d.getMinutes()) + (cfg.sec ? ":" + pad(d.getSeconds()) : "");
+      }
+      tick(); setInterval(tick, 500);
+      if (cfg.sec || cfg.h12) t.style.fontSize = cfg.sec ? "28px" : "34px";
+    },
+    bar: function () {
+      var bar = el("div", "b-bar"), plate = el("div", "b-plate");
+      var img = el("img", "b-icon"); img.alt = "";
+      var d = (window.PICO_SPRITE_DATA || {})[cfg.icon + "_idle"];
+      if (d) img.src = d; else img.style.display = "none";
+      var name = el("span", "b-name", cfg.player);
+      plate.appendChild(img); plate.appendChild(name); bar.appendChild(plate);
+      // バーの右端のチェッカー（小さな青いマス）
+      var c1 = el("div", "b-chk chk", null, { right: "14px", bottom: "12px", width: "32px", height: "32px", "--cell": "8px" });
+      var c2 = el("div", "b-chk chk", null, { right: "54px", bottom: "12px", width: "16px", height: "16px", "--cell": "8px" });
+      bar.appendChild(c1); bar.appendChild(c2);
+      root.appendChild(bar);
+      fitAfterFonts(function () { name.style.fontSize = ""; L.fitText(name, 240 - 22 - 34 - 12 - (img.style.display === "none" ? 0 : 54), 12); }, cfg.player, 28);
+    },
+    memo: function () {
+      var head = el("div", "m-head"), ht = el("span", "m-headtext", cfg.memoHead);
+      head.appendChild(ht);
+      var body = el("div", "m-body", cfg.memo, { fontSize: px(cfg.memoSize) });
+      root.appendChild(body); root.appendChild(head);
+      fitAfterFonts(function () { ht.style.fontSize = ""; L.fitText(ht, part.w - 60, 14); }, cfg.memoHead, 28);
+    }
+  };
+  function start() { R[part.id](); }
+  if (part.id === "bar") { var s = document.createElement("script"); s.src = "sprite-data.js"; s.onload = start; s.onerror = start; document.head.appendChild(s); }
+  else start();
+})();
+</script>
+</body>
+</html>
