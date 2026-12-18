@@ -46,7 +46,8 @@
   function buildRows() {
     rowsEl.innerHTML = "";
     var head = document.createElement("div"); head.className = "row head";
-    head.innerHTML = "<div>順番</div><div>表示名（Discord名）</div><div>Discord ID（数字）</div><div>キャラ</div><div></div>";
+    head.innerHTML = "<div>順番</div><div>表示名（Discord名）</div><div>Discord ID（数字）</div><div>キャラ</div><div class=\"avatar-head\">抜けている間のアイコン </div><div></div>";
+    head.querySelector(".avatar-head").appendChild(helpIcon(function () { return helpNotes.avatar; }, "抜けている間のアイコンの説明"));
     rowsEl.appendChild(head);
     cfg.members.forEach(function (m, i) {
       var r = document.createElement("div"); r.className = "row";
@@ -139,13 +140,13 @@
       urlJ.oninput = function () { m.customJumpUrl = urlJ.value; sync(); persist(); };
       spr.appendChild(thumb); spr.appendChild(sel);
       var wrap = document.createElement("div");
-      [spr, url, urlJ, fileI, fileJ, hint, cspWarn, avatarBox(m)].forEach(function (e) { wrap.appendChild(e); });
+      [spr, url, urlJ, fileI, fileJ, hint, cspWarn].forEach(function (e) { wrap.appendChild(e); });
       sync();
 
-      var del = document.createElement("button"); del.type = "button"; del.className = "danger"; del.textContent = "✕"; del.title = "この行を削除";
+      var del = document.createElement("button"); del.type = "button"; del.className = "danger"; del.textContent = "削除"; del.title = "この行を削除";
       del.onclick = function () { cfg.members.splice(i, 1); if (!cfg.members.length) cfg.members.push({ name: "", id: "", sprite: "blue", customUrl: "", customJumpUrl: "" }); buildRows(); persist(); updateMsg(); };
 
-      [num, name, id, wrap, del].forEach(function (e) { r.appendChild(e); });
+      [num, name, id, wrap, avatarBox(m), del].forEach(function (e) { r.appendChild(e); });
       rowsEl.appendChild(r);
     });
     updateMsg();
@@ -166,9 +167,6 @@
   var AVATAR_PX = 128;
   function avatarBox(m) {
     var box = document.createElement("div"); box.className = "avatar-box";
-    var title = document.createElement("div"); title.className = "avatar-title";
-    title.appendChild(document.createTextNode("抜けている間のアイコン "));
-    title.appendChild(helpIcon(function () { return helpNotes.avatar; }, "抜けている間のアイコンの説明"));
     var line = document.createElement("div"); line.className = "avatar-line";
     var pv = document.createElement("div"); pv.className = "avatar-pv";
     var url = document.createElement("input"); url.type = "text"; url.className = "custom-url";
@@ -214,12 +212,15 @@
     };
     clr.onclick = function () { m.avatarData = ""; m.avatarUrl = ""; url.value = ""; file.value = ""; sync(); persist(); };
     var inputs = document.createElement("div"); inputs.className = "avatar-inputs";
-    var fl = document.createElement("div"); fl.className = "file-row";
-    var fll = document.createElement("span"); fll.textContent = "または画像ファイル：";
-    [fll, file, st, clr].forEach(function (e) { fl.appendChild(e); });
-    [url, fl, warn].forEach(function (e) { inputs.appendChild(e); });
-    line.appendChild(pv); line.appendChild(inputs);
-    box.appendChild(title); box.appendChild(line);
+    var fl = document.createElement("div"); fl.className = "file-row avatar-file";
+    var pick = document.createElement("button"); pick.type = "button"; pick.className = "small"; pick.textContent = "画像選択";
+    pick.onclick = function () { file.click(); };
+    file.hidden = true;
+    file.style.display = "none";
+    [pick, file, clr].forEach(function (e) { fl.appendChild(e); });
+    inputs.appendChild(url);
+    [pv, inputs, fl, warn].forEach(function (e) { line.appendChild(e); });
+    box.appendChild(line);
     sync();
     return box;
   }

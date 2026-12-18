@@ -10,7 +10,7 @@ section > h2 { margin: 0 0 8px; font-size: 18px; }
 ol.steps li, ul.notes li { margin: 4px 0; }
 code, kbd { background: #f1ecff; padding: 1px 5px; border-radius: 4px; font-size: .92em; }
 .rows { display: grid; gap: 8px; }
-.row { display: grid; grid-template-columns: 34px minmax(120px,1fr) minmax(190px,1.4fr) minmax(170px,1fr) 44px; gap: 8px; align-items: center; }
+.row { display: grid; grid-template-columns: 34px minmax(120px,1fr) minmax(190px,1.4fr) minmax(170px,1fr) 64px; gap: 8px; align-items: center; }
 .row.head { font-size: 12px; font-weight: 700; color: #555; }
 .row input[type=text], .row select, .custom-url { width: 100%; padding: 7px 8px; border: 2px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
 .row input.bad { border-color: #d11; background: #fff0f0; }
@@ -28,7 +28,7 @@ button.small { padding: 1px 6px; font-size: 12px; }
 .cssinfo { font-size: 12px; color: #555; margin: 4px 0; }
 button { font: inherit; cursor: pointer; border: 2px solid var(--line); background: #fff; border-radius: 6px; padding: 6px 12px; }
 button.primary { background: var(--accent); color: #fff; font-weight: 700; }
-button.danger { padding: 6px 0; }
+button.danger { padding: 6px 8px; color: #d11; border-color: #d11; font-weight: 700; white-space: nowrap; }
 button:hover { filter: brightness(.95); }
 .msg { color: #b00; font-size: 13px; min-height: 1.2em; }
 .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 10px 20px; }
@@ -44,7 +44,7 @@ footer { text-align: center; font-size: 12px; color: #555; padding: 20px; }
 details { margin: 6px 0; }
 summary { cursor: pointer; font-weight: 700; }
 @media (max-width: 720px) {
-  .row { grid-template-columns: 30px 1fr 1fr 40px; }
+  .row { grid-template-columns: 30px 1fr 1fr 64px; }
   .row .spr { grid-column: 2 / 4; }
   .row.head { display: none; }
 }
@@ -88,3 +88,26 @@ header .help:hover, header .help:focus, header .help.open { border-color: #fff; 
 .tip a { color: #1a5fb4; }
 .sub.state { margin-left: 0; }
 .custom-hint .help { margin-left: 2px; }
+
+/* 位置を固定するとき、抜けている間のアイコンをキャラの右に横並び */
+.rows.fixed .row { grid-template-columns: 34px minmax(100px,0.9fr) minmax(150px,1.1fr) minmax(150px,0.9fr) minmax(230px,1.4fr) 64px; align-items: start; }
+.rows.fixed .row.head { align-items: end; }
+.rows:not(.fixed) .avatar-head { display: none; }
+.rows.fixed .avatar-box { margin-top: 0; }
+@media (max-width: 900px) {
+  .rows.fixed .row { grid-template-columns: 30px 1fr 1fr 64px; }
+  .rows.fixed .row > :nth-child(4) { grid-column: 2 / 4; }
+  .rows.fixed .avatar-box { grid-column: 2 / 4; }
+  .rows.fixed .row > .danger { grid-column: 4; grid-row: 1; }
+}
+
+/* 抜けている間のアイコンを、名前・ID・キャラと同じ高さの一直線にする */
+.rows.fixed .row { align-items: center; }
+.rows.fixed .avatar-box { margin: 0; padding: 0; border: 0; background: transparent; }
+.rows.fixed .avatar-line { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.rows.fixed .avatar-pv { flex: 0 0 36px; width: 36px; height: 36px; }
+.rows.fixed .avatar-inputs { flex: 1 1 auto; min-width: 0; display: block; }
+.rows.fixed .avatar-inputs .custom-url { margin-top: 0; }
+.rows.fixed .avatar-file { margin: 0; flex: none; flex-wrap: nowrap; }
+.rows.fixed .avatar-file button { white-space: nowrap; padding: 6px 8px; }
+.rows.fixed .avatar-line .custom-warn { flex: 1 0 100%; }
