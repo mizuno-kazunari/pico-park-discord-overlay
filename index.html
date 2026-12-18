@@ -9,14 +9,12 @@
 </head>
 <body>
 <header>
-  <h1>PICO PARK風 Discord話者オーバーレイ CSSジェネレーター</h1>
-  <p>Discordのボイスチャンネルで「話している人」だけが、ぴょこっと明るく飛び出すOBS用オーバーレイのCSSを作ります。ファンメイドの非公式ツールです。<a href="layout.html" style="color:#ffd">→ SONIC PICO PARK 配信レイアウト（1920×1080）のジェネレーター</a></p>
+  <h1>PICO PARK風 Discord話者オーバーレイ CSSジェネレーター <span class="help" tabindex="0" role="button" aria-label="このツールについて">?<span class="tip" role="tooltip">Discordのボイスチャンネルで「話している人」だけが、ぴょこっと明るく飛び出すOBS用オーバーレイのCSSを作ります。ファンメイドの非公式ツールです。</span></span></h1>
 </header>
 <main>
 
 <section id="howto">
-  <h2>使い方</h2>
-  <ol class="steps">
+  <h2>使い方 <span class="help" tabindex="0" role="button" aria-label="使い方の説明">?<span class="tip" role="tooltip"><ol class="steps">
     <li>下の「1. メンバー」に、<b>表示したい名前</b>と<b>DiscordのユーザーID</b>を入力し、使いたいキャラを選ぶ。</li>
     <li>「3. 生成されたCSS」の<b>コピー</b>ボタンでCSSをコピーする。</li>
     <li>ブラウザで <a href="https://streamkit.discord.com/overlay" target="_blank" rel="noopener">Discord StreamKit</a> を開き、「Voice Widget」→ サーバーとボイスチャンネルを選ぶと、<code>https://streamkit.discord.com/overlay/voice/…</code> というURLができるのでコピーする。</li>
@@ -24,16 +22,14 @@
     <li><b>幅・高さ</b>を設定する（目安は下の黄色い欄に自動で出ます）。</li>
     <li><b>カスタムCSS</b>欄は中身を全部消して、コピーしたCSSを貼る。OKで完了。</li>
   </ol>
-  <details>
-    <summary>DiscordのユーザーIDの調べ方</summary>
+  <div class="tip-h">DiscordのユーザーIDの調べ方</div>
     <ol class="steps">
       <li>Discordの「ユーザー設定 → 詳細設定」で<b>開発者モード</b>をオンにする。</li>
       <li>ボイスチャンネルや友達一覧で、その人を<b>右クリック → 「ユーザーIDをコピー」</b>（スマホは長押し）。</li>
       <li>17〜19桁ほどの数字が取れます。それをここの「Discord ID」に貼る。</li>
     </ol>
-  </details>
-  <details>
-    <summary>注意（うまく表示されないとき）</summary>
+  
+  <div class="tip-h">注意（うまく表示されないとき）</div>
     <ul class="notes">
       <li><b>アイコンを設定していない人（Discordの標準アイコンの人）は判別できません。</b>アイコン画像のURLにユーザーIDが入っていないためです。その人には自分のアイコンを設定してもらってください。</li>
       <li>OBSは新しめのバージョン（CSSの <code>:has()</code> が使える Chromium 105 以上相当）が必要です。</li>
@@ -42,19 +38,17 @@
       <li><b>動きの改善（ぴょこっ／しゅっ）：</b>話し始めは下からぴょこっと上がり、話し終わりは少し待ってからしゅっと下がるようにしました。以前に作ったCSSを使っている場合は、ジェネレーターで<b>作り直して貼り直してください</b>。</li>
       <li><b>大きさの変更：</b>1人分の幅（スロット）を180px（立ち絵の幅 約156px）にし、OBSのブラウザソースは<b>幅1920px</b>を基準にしました。以前に作ったCSSとはキャラの大きさが違うので、作り直して貼り直してください。以前の保存設定の「全体の大きさ」は自動で縮めて読み込みます。</li>
     <li>立ち絵の画像は、生成したCSSの中に画像データ（data: URI）として埋め込まれます。Discord StreamKit はセキュリティ設定（CSP）で github.io など外部サイトの画像をブロックするためです。そのため、<b>立ち絵を差し替えたときは、CSSを作り直して貼り直してください</b>。</li>
-    </ul>
-  </details>
+    </ul></span></span></h2>
 </section>
 
 <section>
-  <h2>1. メンバー</h2>
+  <h2>1. メンバー <span class="help" tabindex="0" role="button" aria-label="メンバー欄の説明">?<span class="tip" role="tooltip">最大10人まで（「メンバーの位置を固定する」がオンのときは上から8人まで）。▲▼で順番を入れ替えられます（位置を固定するときは、この順番が左からの場所の順番です）。IDが空・不正な行はCSSに入りません。「表示名」は下の設定で、StreamKitに出るDiscord名の代わりに画面に出す名前です。</span></span></h2>
   <div class="rows" id="rows"></div>
   <div class="bar">
     <button type="button" id="add">＋ メンバーを追加</button>
     <button type="button" id="clear">入力をすべて消す</button>
     <span class="msg" id="msg"></span>
   </div>
-  <div style="font-size:13px;color:#555">最大10人まで（「メンバーの位置を固定する」がオンのときは上から8人まで）。▲▼で順番を入れ替えられます（位置を固定するときは、この順番が左からの場所の順番です）。IDが空・不正な行はCSSに入りません。「表示名」は下の設定で、StreamKitに出るDiscord名の代わりに画面に出す名前です。</div>
 </section>
 
 <section>
@@ -62,35 +56,31 @@
   <h3>アイコン・配置・フォント</h3>
   <div class="opts">
     <div>
-      <label><input type="checkbox" id="showIcon"> アイコン（Discordのアバター）を表示する</label>
-      <div class="sub">オンにすると、Discordアイコンが<b>スロット幅いっぱいの大きな四角いカード</b>（上の角だけ丸い・黒フチ）になって下端に並び、立ち絵はそのカードの<b>後ろ</b>に立ちます。黙っているときはカードの上端から頭だけが出て、喋るとぴょこっと上に飛び出します。名前はカードの上端のすぐ上（頭のあたり）に大きめに出ます。カードは固定で、立ち絵と同じように黙っているときは暗く、喋っているときは明るくなります。アイコンありのときは、OBSのブラウザソースの高さを大きめ（推奨サイズ参照）にしてください。</div>
+      <label><input type="checkbox" id="showIcon"> アイコン（Discordのアバター）を表示する <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">オンにすると、Discordアイコンが<b>スロット幅いっぱいの大きな四角いカード</b>（上の角だけ丸い・黒フチ）になって下端に並び、立ち絵はそのカードの<b>後ろ</b>に立ちます。黙っているときはカードの上端から頭だけが出て、喋るとぴょこっと上に飛び出します。名前はカードの上端のすぐ上（頭のあたり）に大きめに出ます。カードは固定で、立ち絵と同じように黙っているときは暗く、喋っているときは明るくなります。アイコンありのときは、OBSのブラウザソースの高さを大きめ（推奨サイズ参照）にしてください。</span></span></label>
     </div>
     <div class="wide">
-      <b>配置</b>
+      <b>配置</b> <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">OBSのブラウザソースの幅全体に対して、キャラをどこに並べるかです。「横幅いっぱいに等間隔」は、両端の余白とキャラの間の余白がすべて同じになります。</span></span>
       <div class="radios" id="layoutRadios">
         <label><input type="radio" name="layout" value="left"> 左詰め</label>
         <label><input type="radio" name="layout" value="right"> 右詰め</label>
         <label><input type="radio" name="layout" value="center"> 中央から等間隔</label>
         <label><input type="radio" name="layout" value="spread"> 横幅いっぱいに等間隔</label>
       </div>
-      <div class="sub">OBSのブラウザソースの幅全体に対して、キャラをどこに並べるかです。「横幅いっぱいに等間隔」は、両端の余白とキャラの間の余白がすべて同じになります。</div>
     </div>
     <div class="wide">
-      <label><input type="checkbox" id="fixedSlots"> メンバーの位置を固定する</label>
-      <div class="sub">オンにすると、上の「1. メンバー」に登録した人（<b>上から最大8人</b>。PICO PARKの最大人数）に、<b>登録した順番どおりに左から場所が決まります</b>。誰かがボイスチャンネルから抜けても、その人の場所はそのまま残り、ほかの人は動きません。順番は「1. メンバー」の ▲▼ で並べ替えられます。配置（左詰め・右詰め・中央から等間隔・横幅いっぱいに等間隔）とキャラクター間のスペースは、この固定の人数ぶんの場所に対して使われます。<br>
+      <label><input type="checkbox" id="fixedSlots"> メンバーの位置を固定する <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">オンにすると、上の「1. メンバー」に登録した人（<b>上から最大8人</b>。PICO PARKの最大人数）に、<b>登録した順番どおりに左から場所が決まります</b>。誰かがボイスチャンネルから抜けても、その人の場所はそのまま残り、ほかの人は動きません。順番は「1. メンバー」の ▲▼ で並べ替えられます。配置（左詰め・右詰め・中央から等間隔・横幅いっぱいに等間隔）とキャラクター間のスペースは、この固定の人数ぶんの場所に対して使われます。<br>
         抜けている人の場所には「不在」の表示が出ます：アイコンありのときは、メンバーごとに保存したアイコン（未保存なら無地の暗いカード）を暗くしたカード、アイコンなしのときはキャラは出ません。名前は暗く表示されます（<b>表示名を必ず入れてください</b>。抜けている間はDiscordの名前が分からないので、入力した表示名が使われます）。戻ってくると、キャラが下からぴょこっと出てきます。<br>
         ※配信を始めたときにまだボイスチャンネルに入っていない人も「不在」で表示されます。<br>
-        ※位置を固定するときは、登録していない人（と9人目より後の人）は表示されません（場所が決まっていないため）。</div>
+        ※位置を固定するときは、登録していない人（と9人目より後の人）は表示されません（場所が決まっていないため）。</span></span></label>
     </div>
     <div class="wide" id="gapBox">
-      <label>キャラクター間のスペース：
+      <label>キャラクター間のスペース： <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">となり合うキャラクター（アイコンありのときはアイコンのカード）の間のすき間です（0〜200px、初期値 0＝今までどおり）。左詰め・右詰め・中央から等間隔で使えます。<br>※「横幅いっぱいに等間隔」では、間隔はブラウザソースの幅に合わせて自動で決まるので、この設定は使われません。</span></span>
         <input type="range" id="gap" min="0" max="200" step="1">
         <input type="number" id="gapNum" min="0" max="200" step="1" style="width:5em"> px</label>
-      <div class="sub">となり合うキャラクター（アイコンありのときはアイコンのカード）の間のすき間です（0〜200px、初期値 0＝今までどおり）。左詰め・右詰め・中央から等間隔で使えます。</div>
-      <div class="sub" id="gapSpreadNote" hidden>※「横幅いっぱいに等間隔」では、間隔はブラウザソースの幅に合わせて自動で決まるので、この設定は使われません。</div>
+      <div class="sub state" id="gapSpreadNote" hidden>※「横幅いっぱいに等間隔」では自動</div>
     </div>
     <div class="wide">
-      <b>縁（ふち）</b>
+      <b>縁（ふち）</b> <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">それぞれ「なし」「白」「黒」「色指定」から選べます（初期値はどちらも黒＝今までどおり）。色指定のときは右の色ボタンで色を選びます。太さは空欄なら標準（カードの縁 4px、名前の縁取り アイコンなし 5px／アイコンあり 6px。「全体の大きさ」に合わせて変わります）です。アイコンのカードの縁は、アイコンを表示しているときだけ見えます。</span></span>
       <div class="outlineRow" id="cardBorderBox">
         <span class="lbl">アイコンのカードの縁：</span>
         <span class="radios" id="cardBorderRadios"></span>
@@ -103,55 +93,48 @@
         <input type="color" id="nameOutlineColor" value="#ff8800" title="色指定">
         <label class="wlab">太さ：<input type="number" id="nameOutlineWidth" min="0" max="20" step="0.5" placeholder="標準" style="width:5em"> px</label>
       </div>
-      <div class="sub">それぞれ「なし」「白」「黒」「色指定」から選べます（初期値はどちらも黒＝今までどおり）。色指定のときは右の色ボタンで色を選びます。太さは空欄なら標準（カードの縁 4px、名前の縁取り アイコンなし 5px／アイコンあり 6px。「全体の大きさ」に合わせて変わります）です。アイコンのカードの縁は、アイコンを表示しているときだけ見えます。</div>
     </div>
     <div class="wide">
-      <label>名前のフォント：
+      <label>名前のフォント： <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">「Panda Bakery（パンダベーカリー）」など、PCに入っているフォントの名前を使います。Google Fontsのものを選んだ場合は、Google Fontsから読み込む指定がCSSに入ります（配信者のPCに入っていなくても出ます）。<br>
+        ※OBSで動いているのはStreamKitのページで、そのページのセキュリティ設定（CSP）により、Google Fontsの「CSS」を読み込む方法はブロックされます。そのため、Google Fontsのフォントファイルの場所を直接指定する形にしています（StreamKitのCSPで許可されていることを確認済み）。PCに入っているフォントを名前で指定する方法は、CSPの影響を受けません。</span></span>
         <select id="font"></select></label>
       <div id="fontCustomBox" class="sub" hidden>
         <label>フォント名：<input type="text" id="fontCustom" placeholder="例：パンダベーカリー" style="width:16em"></label>
       </div>
-      <div class="sub">「Panda Bakery（パンダベーカリー）」など、PCに入っているフォントの名前を使います。Google Fontsのものを選んだ場合は、Google Fontsから読み込む指定がCSSに入ります（配信者のPCに入っていなくても出ます）。<br>
-        ※OBSで動いているのはStreamKitのページで、そのページのセキュリティ設定（CSP）により、Google Fontsの「CSS」を読み込む方法はブロックされます。そのため、Google Fontsのフォントファイルの場所を直接指定する形にしています（StreamKitのCSPで許可されていることを確認済み）。PCに入っているフォントを名前で指定する方法は、CSPの影響を受けません。</div>
     </div>
   </div>
   <h3>その他</h3>
   <div class="opts">
     <div>
-      <label><input type="checkbox" id="turn"> 喋っている時に左右を向く</label>
-      <div class="sub">話している間、立ち絵が約0.4秒ごとに左右を交互に向きます（跳ねる動きと同時）。黙っている間は向きません。名前は反転しません。</div>
+      <label><input type="checkbox" id="turn"> 喋っている時に左右を向く <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">話している間、立ち絵が約0.4秒ごとに左右を交互に向きます（跳ねる動きと同時）。黙っている間は向きません。名前は反転しません。</span></span></label>
     </div>
     <div>
-      <label><input type="checkbox" id="showName"> 名前を表示する</label>
-      <div class="sub">名前を出すには、このチェックを<b>オン</b>にしてください。</div>
+      <label><input type="checkbox" id="showName"> 名前を表示する <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">名前を出すには、このチェックを<b>オン</b>にしてください。</span></span></label>
     </div>
     <div>
-      <label><input type="checkbox" id="replaceName"> 入力した表示名で置き換える</label>
-      <div class="sub">オフにすると、StreamKitに出るDiscord上の名前がそのまま出ます。</div>
+      <label><input type="checkbox" id="replaceName"> 入力した表示名で置き換える <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">オフにすると、StreamKitに出るDiscord上の名前がそのまま出ます。</span></span></label>
     </div>
     <div>
-      <label><input type="checkbox" id="hideUnregistered"> 登録していない人は非表示にする</label>
-      <div class="sub" id="hideUnregisteredNote" hidden>「メンバーの位置を固定する」がオンのときは、登録していない人は常に非表示です。</div>
+      <label><input type="checkbox" id="hideUnregistered"> 登録していない人は非表示にする <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">「メンバーの位置を固定する」がオンのときは、登録していない人は常に非表示です。</span></span></label>
+      <div class="sub state" id="hideUnregisteredNote" hidden>※固定中は常に非表示</div>
     </div>
     <div>
-      <label>沈む量：<span id="sinkVal"></span>
+      <label>沈む量： <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">黙っているとき、立ち絵をどれだけ沈めるか（高さに対する割合）。自分の画像で頭だけ出すには調整してください。</span></span> <span id="sinkVal"></span>
         <input type="range" id="sinkRatio" min="0" max="1" step="0.01"></label>
-      <div class="sub">黙っているとき、立ち絵をどれだけ沈めるか（高さに対する割合）。自分の画像で頭だけ出すには調整してください。</div>
     </div>
     <div>
       <label>黙っているときの明るさ：<span id="darkVal"></span>
         <input type="range" id="dark" min="0" max="1" step="0.05"></label>
     </div>
     <div>
-      <label>全体の大きさ：<span id="scaleVal"></span>
+      <label>全体の大きさ： <span class="help" tabindex="0" role="button" aria-label="説明">?<span class="tip" role="tooltip">1人分の幅（スロット）は、標準（1.00倍）で180pxです。0.5倍＝90px〜1.67倍＝300px。人数が多いときは小さくしてください。</span></span> <span id="scaleVal"></span>
         <input type="range" id="scale" min="0.5" max="1.67" step="0.01"></label>
-      <div class="sub">1人分の幅（スロット）は、標準（1.00倍）で180pxです。0.5倍＝90px〜1.67倍＝300px。人数が多いときは小さくしてください。</div>
     </div>
   </div>
 </section>
 
 <section>
-  <h2>3. 生成されたCSS</h2>
+  <h2>3. 生成されたCSS <span class="help" tabindex="0" role="button" aria-label="生成されたCSSについて">?<span class="tip" role="tooltip" id="cssTip"></span></span></h2>
   <div class="size" id="size"></div>
   <div class="cssinfo" id="cssInfo"></div>
   <div class="bar">
@@ -168,14 +151,13 @@
 </section>
 
 <section>
-  <h2>立ち絵について</h2>
-  <ul class="notes">
+  <h2>立ち絵について <span class="help" tabindex="0" role="button" aria-label="立ち絵についての説明">?<span class="tip" role="tooltip"><ul class="notes">
     <li>選べるキャラは、公式の PICO PARK プレス素材の9色（青・赤・黄・緑・オレンジ・ピンク・紫・白（グレー）・ベージュ）です。</li>
     <li><b>黙っているとき</b>は立ち下がり（idle）の絵、<b>喋っているとき</b>はジャンプ（jump）の絵に切り替わります。</li>
     <li>「カスタムURL」を選ぶと、自分で用意した画像のURL（<code>https://</code> で始まる透過PNG）を直接指定できます。「黙っているとき」「喋っているとき」を別々に指定でき、片方だけなら両方にその画像が使われます。</li>
     <li><b>カスタムURLの注意：</b>OBS（Discord StreamKit）では、セキュリティ設定（CSP の <code>img-src</code>）で許可された画像置き場の画像しか表示されません。例：<code>i.imgur.com</code>、<code>cdn.discordapp.com</code> / <code>media.discordapp.net</code>。github.io やほとんどのサイトの画像は表示されません。確実にしたい場合は、カスタムURLを選んだときに出る<b>「ファイルを選ぶ」</b>でPCの画像を読み込んでください（CSSに画像データとして埋め込まれます）。</li>
     <li>立ち絵の画像は、PICO PARK の公式プレス素材です（© TECOPARK）。このツール自体はファンメイドの非公式ツールで、PICO PARK・Discord の公式とは関係ありません。</li>
-  </ul>
+  </ul></span></span></h2>
 </section>
 </main>
 <footer>
@@ -185,5 +167,6 @@
 <script src="font-faces.js"></script>
 <script src="overlay.js"></script>
 <script src="app.js"></script>
+<script src="help.js"></script>
 </body>
 </html>

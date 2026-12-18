@@ -5,13 +5,19 @@
   var $ = function (id) { return document.getElementById(id); };
   var rowsEl = $("rows"), out = $("out"), preview = $("preview");
 
+  // 「？」の中の説明（画面には出さず、ツールチップにだけ入れる）
+  var helpNotes = { css: "", size: "", custom: "片方だけ入れた場合は、その画像が両方に使われます。",
+    avatar: "位置を固定＋アイコン表示のときに、抜けている間のカードに出すアイコンです。" };
+  window.PicoHelpNotes = helpNotes;
+
   function persist() {
     P.saveConfig(cfg);
     var css = P.generateCss(cfg);
     out.value = css;
     var kb = new Blob([css]).size / 1024;
     var embedded = (css.match(/data:image\//g) || []).length;
-    $("cssInfo").textContent = "CSSのサイズ：約 " + (kb >= 100 ? Math.round(kb) : kb.toFixed(1)) + " KB（埋め込まれた画像 " + embedded + " 個）。立ち絵はCSSの中に画像データとして入っているので、OBSではこのCSSを貼るだけで表示されます。";
+    $("cssInfo").textContent = "CSSのサイズ：約 " + (kb >= 100 ? Math.round(kb) : kb.toFixed(1)) + " KB（埋め込まれた画像 " + embedded + " 個）";
+    helpNotes.css = "立ち絵はCSSの中に画像データとして入っているので、OBSではこのCSSを貼るだけで表示されます。";
     renderSize();
     fitPreview();
     try { preview.contentWindow.postMessage("pico-refresh", location.origin); } catch (e) {}
@@ -33,7 +39,8 @@
     var maxN = Math.floor((P.DESIGN_W + gapPx) / (m.pitch + gapPx));
     $("size").innerHTML = "OBSのブラウザソースの<b>推奨サイズ</b>：幅 <b>" + P.DESIGN_W + "</b> px／高さ <b>" + h +
       "</b> px" + (cfg.showIcon === true ? "（アイコンあり：アイコンのカード " + m.card + "px ＋ 立ち絵 " + m.spriteH + "px ＋ 跳ね・ぴょこっの余裕）" : "") + "　（1人分の幅 " + m.pitch + "px" + (gapPx ? " ＋ 間のスペース " + gapPx + "px" : "") + " × " + (cfg.fixedSlots === true ? "固定の場所 " : "登録 ") + n + "人 ＝ 横に必要な幅 " + need + "px。幅 " + P.DESIGN_W + "px なら最大 " + maxN +
-      "人まで並びます）<br>※配置（左詰め・右詰め・中央から等間隔・横幅いっぱいに等間隔）は、このブラウザソースの幅全体を基準に決まります。";
+      "人まで並びます）";
+    helpNotes.size = "※配置（左詰め・右詰め・中央から等間隔・横幅いっぱいに等間隔）は、このブラウザソースの幅全体を基準に決まります。";
   }
 
   function buildRows() {
@@ -77,7 +84,8 @@
       var url = document.createElement("input"); url.type = "text"; url.className = "custom-url"; url.placeholder = "黙っているとき：https://…/idle.png（透過PNG）"; url.value = m.customUrl;
       var urlJ = document.createElement("input"); urlJ.type = "text"; urlJ.className = "custom-url"; urlJ.placeholder = "喋っているとき：https://…/jump.png（空なら上と同じ）"; urlJ.value = m.customJumpUrl || "";
       var hint = document.createElement("div"); hint.className = "custom-hint";
-      hint.textContent = "片方だけ入れた場合は、その画像が両方に使われます。";
+      hint.appendChild(document.createTextNode("片方だけのときは "));
+      hint.appendChild(helpIcon(function () { return helpNotes.custom; }, "カスタムURLの説明"));
       var cspWarn = document.createElement("div"); cspWarn.className = "custom-warn";
       cspWarn.innerHTML = "⚠ このURLの画像は、OBS（Discord StreamKit）では表示されない可能性が高いです。StreamKitはセキュリティ設定（CSP）で、i.imgur.com・cdn.discordapp.com・media.discordapp.net など一部の画像置き場以外からの画像をブロックします。github.io やほとんどのサイトは表示されません。<b>下の「ファイルを選ぶ」でPCの画像を読み込む</b>と、CSSに画像データとして埋め込まれるので確実に表示されます。";
 
@@ -143,12 +151,24 @@
     updateMsg();
   }
 
+  // 小さい「？」（説明はツールチップ。help.js が位置を調整する）
+  function helpIcon(getText, label) {
+    var h = document.createElement("span"); h.className = "help"; h.tabIndex = 0;
+    h.setAttribute("role", "button"); h.setAttribute("aria-label", label);
+    h.appendChild(document.createTextNode("?"));
+    var t = document.createElement("span"); t.className = "tip"; t.setAttribute("role", "tooltip");
+    t.textContent = getText();
+    h.appendChild(t);
+    return h;
+  }
+
   // 位置を固定するとき：抜けている間のカードに出すアイコン（DiscordのアイコンURL、または画像ファイルを約128pxに縮めて保存）
   var AVATAR_PX = 128;
   function avatarBox(m) {
     var box = document.createElement("div"); box.className = "avatar-box";
     var title = document.createElement("div"); title.className = "avatar-title";
-    title.textContent = "抜けている間のアイコン（位置を固定＋アイコン表示のときに使います）";
+    title.appendChild(document.createTextNode("抜けている間のアイコン "));
+    title.appendChild(helpIcon(function () { return helpNotes.avatar; }, "抜けている間のアイコンの説明"));
     var line = document.createElement("div"); line.className = "avatar-line";
     var pv = document.createElement("div"); pv.className = "avatar-pv";
     var url = document.createElement("input"); url.type = "text"; url.className = "custom-url";
