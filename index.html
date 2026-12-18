@@ -14,15 +14,7 @@
 <main>
 
 <section id="howto">
-  <h2>使い方 <span class="help" tabindex="0" role="button" aria-label="使い方の説明">?<span class="tip" role="tooltip"><ol class="steps">
-    <li>下の「1. メンバー」に、<b>表示したい名前</b>と<b>DiscordのユーザーID</b>を入力し、使いたいキャラを選ぶ。</li>
-    <li>「3. 生成されたCSS」の<b>コピー</b>ボタンでCSSをコピーする。</li>
-    <li>ブラウザで <a href="https://streamkit.discord.com/overlay" target="_blank" rel="noopener">Discord StreamKit</a> を開き、「Voice Widget」→ サーバーとボイスチャンネルを選ぶと、<code>https://streamkit.discord.com/overlay/voice/…</code> というURLができるのでコピーする。</li>
-    <li>OBSで「ソース追加 → ブラウザ」。<b>URL</b>に上のStreamKitのURLを貼る。</li>
-    <li><b>幅・高さ</b>を設定する（目安は下の黄色い欄に自動で出ます）。</li>
-    <li><b>カスタムCSS</b>欄は中身を全部消して、コピーしたCSSを貼る。OKで完了。</li>
-  </ol>
-  <div class="tip-h">DiscordのユーザーIDの調べ方</div>
+  <h2>使い方 <span class="help" tabindex="0" role="button" aria-label="使い方の説明">?<span class="tip" role="tooltip"><div class="tip-h">DiscordのユーザーIDの調べ方</div>
     <ol class="steps">
       <li>Discordの「ユーザー設定 → 詳細設定」で<b>開発者モード</b>をオンにする。</li>
       <li>ボイスチャンネルや友達一覧で、その人を<b>右クリック → 「ユーザーIDをコピー」</b>（スマホは長押し）。</li>
@@ -39,6 +31,15 @@
       <li><b>大きさの変更：</b>1人分の幅（スロット）を180px（立ち絵の幅 約156px）にし、OBSのブラウザソースは<b>幅1920px</b>を基準にしました。以前に作ったCSSとはキャラの大きさが違うので、作り直して貼り直してください。以前の保存設定の「全体の大きさ」は自動で縮めて読み込みます。</li>
     <li>立ち絵の画像は、生成したCSSの中に画像データ（data: URI）として埋め込まれます。Discord StreamKit はセキュリティ設定（CSP）で github.io など外部サイトの画像をブロックするためです。そのため、<b>立ち絵を差し替えたときは、CSSを作り直して貼り直してください</b>。</li>
     </ul></span></span></h2>
+  <ol class="steps">
+    <li>「1. メンバー」に名前とDiscord IDを入れて、キャラを選ぶ</li>
+    <li>「3. 生成されたCSS」で「CSSをコピー」を押す</li>
+    <li><a href="https://streamkit.discord.com/overlay" target="_blank" rel="noopener">Discord StreamKit</a>で Voice Widget のURLを作ってコピーする</li>
+    <li>OBSのブラウザソースに、そのURLを貼る</li>
+    <li>幅と高さを、黄色い欄の推奨サイズにする</li>
+    <li>カスタムCSSを、コピーしたCSSに置き換える</li>
+  </ol>
+
 </section>
 
 <section>
