@@ -114,8 +114,28 @@
         [lab, inp, st, clr].forEach(function (e) { box.appendChild(e); });
         return box;
       }
-      var fileI = fileRow("黙っているときの画像ファイル", "customData");
-      var fileJ = fileRow("喋っているときの画像ファイル", "customJumpData");
+      function pickButton(label, key) {
+        var box = document.createElement("div"); box.className = "file-row custom-pick";
+        var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/webp,image/gif,image/jpeg";
+        inp.hidden = true; inp.style.display = "none";
+        var btn = document.createElement("button"); btn.type = "button"; btn.className = "small"; btn.textContent = label;
+        btn.onclick = function () { inp.click(); };
+        var clr = document.createElement("button"); clr.type = "button"; clr.textContent = "解除"; clr.className = "small";
+        function showState() { clr.style.display = m[key] ? "" : "none"; }
+        inp.onchange = function () {
+          var f = inp.files && inp.files[0]; if (!f) return;
+          if (f.size > 2 * 1024 * 1024) { alert("画像が大きすぎます（2MBまで）。小さくしてから読み込んでください。"); inp.value = ""; return; }
+          var fr = new FileReader();
+          fr.onload = function () { m[key] = String(fr.result || ""); showState(); sync(); persist(); };
+          fr.readAsDataURL(f);
+        };
+        clr.onclick = function () { m[key] = ""; inp.value = ""; showState(); sync(); persist(); };
+        showState();
+        [btn, inp, clr].forEach(function (e) { box.appendChild(e); });
+        return box;
+      }
+      var fileI = pickButton("画像選択", "customData");
+      var fileJ = pickButton("画像選択", "customJumpData");
 
       function sync() {
         var isC = m.sprite === "custom";
@@ -140,7 +160,7 @@
       urlJ.oninput = function () { m.customJumpUrl = urlJ.value; sync(); persist(); };
       spr.appendChild(thumb); spr.appendChild(sel);
       var wrap = document.createElement("div");
-      [spr, url, urlJ, fileI, fileJ, hint, cspWarn].forEach(function (e) { wrap.appendChild(e); });
+      wrap.appendChild(spr);
       sync();
 
       var del = document.createElement("button"); del.type = "button"; del.className = "danger"; del.textContent = "削除"; del.title = "この行を削除";
@@ -148,6 +168,25 @@
 
       [num, name, id, wrap, avatarBox(m), del].forEach(function (e) { r.appendChild(e); });
       rowsEl.appendChild(r);
+
+      var extra = document.createElement("div"); extra.className = "custom-extra";
+      function customLine(label, field, pick) {
+        var line = document.createElement("div"); line.className = "custom-line";
+        var lab = document.createElement("span"); lab.className = "custom-lab"; lab.textContent = label;
+        [lab, field, pick].forEach(function (e) { line.appendChild(e); });
+        return line;
+      }
+      extra.appendChild(customLine("黙っているとき", url, fileI));
+      extra.appendChild(customLine("喋っているとき", urlJ, fileJ));
+      extra.appendChild(hint);
+      extra.appendChild(cspWarn);
+      rowsEl.appendChild(extra);
+      var prevSync = sync;
+      sync = function () {
+        prevSync();
+        extra.hidden = m.sprite !== "custom";
+      };
+      sync();
     });
     updateMsg();
   }

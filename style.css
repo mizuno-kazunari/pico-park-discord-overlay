@@ -111,3 +111,18 @@ header .help:hover, header .help:focus, header .help.open { border-color: #fff; 
 .rows.fixed .avatar-file { margin: 0; flex: none; flex-wrap: nowrap; }
 .rows.fixed .avatar-file button { white-space: nowrap; padding: 6px 8px; }
 .rows.fixed .avatar-line .custom-warn { flex: 1 0 100%; }
+
+/* カスタムURLはメンバー行の下に、横並びの2行で出す */
+.custom-extra { display: grid; gap: 6px; margin: -2px 64px 4px 42px; padding: 8px 10px; border: 1px dashed #aaa; border-radius: 6px; background: #fafafa; }
+.custom-extra[hidden] { display: none; }
+.custom-line { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.custom-lab { font-size: 13px; font-weight: 700; color: #555; white-space: nowrap; }
+.custom-line .custom-url { margin-top: 0; }
+.custom-pick { margin: 0; flex-wrap: nowrap; }
+.custom-pick button { white-space: nowrap; padding: 6px 8px; }
+.custom-extra .custom-hint, .custom-extra .custom-warn { margin-top: 0; }
+@media (max-width: 720px) {
+  .custom-extra { margin-left: 0; margin-right: 0; }
+  .custom-line { grid-template-columns: 1fr auto; }
+  .custom-lab { grid-column: 1 / -1; }
+}
